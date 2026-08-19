@@ -130,5 +130,5 @@ elif command -v xdg-open &> /dev/null; then
     sleep 2 && xdg-open "${URL}" &
 fi
 
-# Ejecutar con Daphne (ASGI server para WebSockets)
-python -m daphne -b 0.0.0.0 -p ${PORT} config.asgi:application
+# Ejecutar servidor Django (Daphne integrado con soporte para Static Files)
+python manage.py runserver 0.0.0.0:${PORT}
