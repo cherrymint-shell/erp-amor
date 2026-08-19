@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<section class="page-view active">
+  <div class="view-header">
+    <div class="view-title">
+      <h2><i data-lucide="pie-chart" style="color:var(--efintel-blue);"></i> EFINTEL ERP — Centro de Control Financiero</h2>
+      <p>Supervisión consolidada de presupuestos, costos acumulados y flujo multimoneda ($ CLP / $ USD)</p>
+    </div>
+    <div style="display:flex; gap:0.5rem; align-items:center;">
+      <span class="badge badge-blue"><i data-lucide="coins" style="width:12px;"></i> Multimoneda Integrado</span>
+      <span class="badge badge-emerald"><i data-lucide="shield-check" style="width:12px;"></i> Flujo 3 Pasos PMBOK</span>
+    </div>
+  </div>
+
+  <div class="kpi-grid-3">
+    <div class="kpi-card accent-blue">
+      <div class="kpi-header">
+        <span class="kpi-title">EJECUCIÓN HISTÓRICA / MES</span>
+        <div class="kpi-icon"><i data-lucide="credit-card"></i></div>
+      </div>
+      <div class="kpi-value" id="kpi-spend">${{ total_all|floatformat:"0" }} CLP</div>
+      <div class="kpi-subtext">
+        <span>Mes actual: ${{ total_month|floatformat:"0" }} CLP</span>
+      </div>
+    </div>
+
+    <div class="kpi-card accent-turquoise">
+      <div class="kpi-header">
+        <span class="kpi-title">PRESUPUESTO GENERAL I+D+i</span>
+        <div class="kpi-icon"><i data-lucide="wallet"></i></div>
+      </div>
+      <div class="kpi-value" id="kpi-remaining">${{ global_budget|floatformat:"0" }} CLP</div>
+      <div class="kpi-subtext">
+        <span>Saldo Restante: ${{ remaining_budget|floatformat:"0" }} CLP</span>
+      </div>
+    </div>
+
+    <div class="kpi-card accent-success">
+      <div class="kpi-header">
+        <span class="kpi-title">PROYECTOS ACTIVOS</span>
+        <div class="kpi-icon"><i data-lucide="trending-up"></i></div>
+      </div>
+      <div class="kpi-value" id="kpi-evm">{{ project_count }}</div>
+      <div class="kpi-subtext">
+        <span class="status-dot green"></span> <span style="font-weight:600; color:var(--efintel-dark);">En línea</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="data-card">
+    <div class="data-card-header">
+      <div style="font-weight:700; font-size:0.95rem; color:var(--efintel-dark);">Últimas Erogaciones Registradas (Flujo ERP)</div>
+    </div>
+    <div class="data-table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Centro / Proyecto</th>
+            <th>Detalle Imputación</th>
+            <th>Monto Neto ($ CLP / USD)</th>
+            <th>Flujo Aprobación & Pago</th>
+            <th>Acciones / Gestión</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for expense in recent_expenses %}
+          <tr>
+            <td style="font-size:0.75rem; font-weight: 600;">{{ expense.date|date:"d/m/Y" }}</td>
+            <td>
+              <span class="project-tag" {% if expense.project.type == 'GASTO_OPERACIONAL_OVERHEAD' %}style="background:#e2e8f0; color:#475569;"{% endif %}>
+                {{ expense.project.code }}
+              </span>
+            </td>
+            <td style="font-weight:600; color:var(--efintel-dark);">
+                {{ expense.description|truncatechars:50 }}<br>
+                <span style="font-size:0.65rem; color:var(--efintel-gray);">{{ expense.responsible_person.username|default:expense.user.username }}</span>
+            </td>
+            <td class="amount-cell">
+              <div>${{ expense.amount_clp|floatformat:"0" }} CLP</div>
+              <div style="font-size:0.68rem; color:var(--efintel-gray); font-family:var(--font-mono);">${{ expense.amount_usd|floatformat:"2" }} USD</div>
+            </td>
+            <td>
+                {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
+                    <span class="badge badge-amber"><i data-lucide="clock" style="width:12px;"></i> En Revisión</span>
+                {% elif expense.approval_status == 'SOLICITADO_FINANZAS' %}
+                    <span class="badge badge-blue"><i data-lucide="send" style="width:12px;"></i> Solicitado Finanzas</span>
+                {% elif expense.approval_status == 'LIBERADO_PAGADO' %}
+                    <span class="badge badge-emerald"><i data-lucide="check-check" style="width:12px;"></i> Pagado</span>
+                {% else %}
+                    <span class="badge badge-red"><i data-lucide="x-circle" style="width:12px;"></i> Rechazado</span>
+                {% endif %}
+            </td>
+            <td>
+              <div style="display:flex; gap:0.3rem;">
+                <!-- Flujo de 3 pasos (Aprobaciones) -->
+                {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
+                    <a href="{% url 'approve_expense' expense.id 'solicitar' %}" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background: var(--efintel-blue);" title="Elevar a Finanzas"><i data-lucide="arrow-right"></i></a>
+                {% endif %}
+                
+                {% if expense.approval_status == 'SOLICITADO_FINANZAS' and 'Administrador Finanzas' in request.user.groups.all.0.name or request.user.is_superuser %}
+                    <a href="{% url 'approve_expense' expense.id 'pagar' %}" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background: var(--efintel-success);" title="Liberar Pago"><i data-lucide="check"></i></a>
+                    <a href="{% url 'approve_expense' expense.id 'rechazar' %}" class="btn-danger" style="padding:0.3rem; font-size:0.65rem;" title="Rechazar"><i data-lucide="x"></i></a>
+                {% endif %}
+
+                <a href="{% url 'expense_edit' expense.id %}" class="btn-secondary" style="padding:0.3rem; font-size:0.65rem; background:var(--efintel-blue); color:white;" title="Editar"><i data-lucide="pencil" style="width:12px;"></i></a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" style="text-align:center; padding: 2rem; color: var(--efintel-gray);">No hay erogaciones recientes.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
