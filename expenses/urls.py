@@ -10,6 +10,7 @@ urlpatterns = [
     path('gastos/nuevo/', views.expense_create, name='expense_create'),
     path('gastos/<int:pk>/editar/', views.expense_edit, name='expense_edit'),
     path('gastos/<int:pk>/eliminar/', views.expense_delete, name='expense_delete'),
+    path('gastos/documento/<int:pk>/eliminar/', views.delete_document, name='delete_document'),
     
     # Flujo de aprobación y Cuentas por Pagar
     path('gastos/cuentas-por-pagar/', views.accounts_payable, name='accounts_payable'),
