@@ -55,6 +55,11 @@
     <a href="{% url 'project_list' %}" class="nav-tab {% if request.resolver_match.url_name == 'project_list' %}active{% endif %}">
       <i data-lucide="folder-kanban" style="width:16px;"></i> Control de Proyectos
     </a>
+    {% if 'Administrador Finanzas' in request.user.groups.all.0.name or 'Administrador' in request.user.groups.all.0.name or request.user.is_superuser %}
+    <a href="{% url 'accounts_payable' %}" class="nav-tab {% if request.resolver_match.url_name == 'accounts_payable' %}active{% endif %}">
+      <i data-lucide="calculator" style="width:16px;"></i> Cuentas por Pagar (CXP)
+    </a>
+    {% endif %}
     {% if 'Administrador' in request.user.groups.all.0.name or request.user.is_superuser %}
     <a href="{% url 'gestion_panel' %}" class="nav-tab {% if request.resolver_match.url_name == 'gestion_panel' %}active{% endif %}" style="margin-left:auto; background:var(--efintel-petroleum); color:white;">
       <i data-lucide="settings" style="width:16px;"></i> Gestión ERP

@@ -8,7 +8,7 @@ class ProjectAdmin(admin.ModelAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('code', 'name', 'parent')
+    list_display = ('code', 'name')
     search_fields = ('code', 'name')
 
 @admin.register(Expense)

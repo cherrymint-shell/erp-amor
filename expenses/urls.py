@@ -11,7 +11,8 @@ urlpatterns = [
     path('gastos/<int:pk>/editar/', views.expense_edit, name='expense_edit'),
     path('gastos/<int:pk>/eliminar/', views.expense_delete, name='expense_delete'),
     
-    # Flujo de aprobación
+    # Flujo de aprobación y Cuentas por Pagar
+    path('gastos/cuentas-por-pagar/', views.accounts_payable, name='accounts_payable'),
     path('gastos/<int:pk>/aprobar/<str:action>/', views.approve_expense, name='approve_expense'),
     
     # Export / Import
@@ -25,6 +26,14 @@ urlpatterns = [
     path('gestion/proyectos/nuevo/', views.project_create, name='project_create'),
     path('gestion/proyectos/<int:pk>/editar/', views.project_edit, name='project_edit'),
     path('gestion/proyectos/<int:pk>/eliminar/', views.project_delete, name='project_delete'),
+    
+    path('gestion/categorias/nuevo/', views.category_create, name='category_create'),
+    path('gestion/categorias/<int:pk>/editar/', views.category_edit, name='category_edit'),
+    path('gestion/categorias/<int:pk>/eliminar/', views.category_delete, name='category_delete'),
+    
+    path('gestion/proveedores/nuevo/', views.vendor_create, name='vendor_create'),
+    path('gestion/proveedores/<int:pk>/editar/', views.vendor_edit, name='vendor_edit'),
+    path('gestion/proveedores/<int:pk>/eliminar/', views.vendor_delete, name='vendor_delete'),
     
     path('gestion/responsables/nuevo/', views.responsable_create, name='responsable_create'),
     path('gestion/responsables/<int:pk>/editar/', views.responsable_edit, name='responsable_edit'),

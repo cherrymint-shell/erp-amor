@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load humanize %}
 
 {% block content %}
 <section class="page-view active">
@@ -71,8 +72,8 @@
                             {% endif %}
                         </td>
                         <td class="amount-cell">
-                            <div>${{ expense.amount_clp|floatformat:"0" }} CLP</div>
-                            <div style="font-size:0.68rem; color:var(--efintel-gray); font-family:var(--font-mono);">${{ expense.amount_usd|floatformat:"2" }} USD</div>
+                            <div>${{ expense.amount_clp|floatformat:"0"|intcomma }} CLP</div>
+                            <div style="font-size:0.68rem; color:var(--efintel-gray); font-family:var(--font-mono);">${{ expense.amount_usd|floatformat:"2"|intcomma }} USD</div>
                         </td>
                         <td>
                             {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
@@ -96,15 +97,19 @@
                                     <a href="{% url 'approve_expense' expense.id 'rechazar' %}" class="btn-danger" style="padding:0.3rem; font-size:0.65rem;" title="Rechazar"><i data-lucide="x"></i></a>
                                 {% endif %}
 
-                                {% if request.user.groups.all.0.name == 'Administrador' or request.user.is_superuser or expense.user == request.user %}
-                                    <a href="/gastos/{{ expense.id }}/editar/" class="btn-secondary" style="padding: 0.3rem; background: var(--efintel-light); color: var(--efintel-petroleum);" title="Editar"><i data-lucide="pencil" style="width:14px;"></i></a>
-                                {% endif %}
-                                
-                                {% if request.user.groups.all.0.name == 'Administrador' or request.user.is_superuser %}
-                                    <form method="post" action="/gastos/{{ expense.id }}/eliminar/" style="display:inline;">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn-danger" style="padding: 0.3rem;" onclick="return confirm('¿Seguro que desea eliminar esta erogación? Esta acción quedará en el Log de Auditoría.');" title="Eliminar"><i data-lucide="trash-2" style="width:14px;"></i></button>
-                                    </form>
+                                {% if expense.approval_status != 'SOLICITADO_FINANZAS' and expense.approval_status != 'LIBERADO_PAGADO' %}
+                                    {% if request.user.groups.all.0.name == 'Administrador' or request.user.is_superuser or expense.user == request.user %}
+                                        <a href="/gastos/{{ expense.id }}/editar/" class="btn-secondary" style="padding: 0.3rem; background: var(--efintel-light); color: var(--efintel-petroleum);" title="Editar"><i data-lucide="pencil" style="width:14px;"></i></a>
+                                    {% endif %}
+                                    
+                                    {% if request.user.groups.all.0.name == 'Administrador' or request.user.is_superuser %}
+                                        <form method="post" action="/gastos/{{ expense.id }}/eliminar/" style="display:inline;">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn-danger" style="padding: 0.3rem;" onclick="return confirm('¿Seguro que desea eliminar esta erogación? Esta acción quedará en el Log de Auditoría.');" title="Eliminar"><i data-lucide="trash-2" style="width:14px;"></i></button>
+                                        </form>
+                                    {% endif %}
+                                {% else %}
+                                    <span style="font-size:0.75rem; color:var(--efintel-gray); padding: 0.3rem;" title="Comprobante Bloqueado"><i data-lucide="lock" style="width:14px;"></i></span>
                                 {% endif %}
                             </div>
                         </td>
