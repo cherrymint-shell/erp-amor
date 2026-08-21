@@ -11,7 +11,7 @@ def expense_saved(sender, instance, created, **kwargs):
     
     expense_data = {
         'id': instance.id,
-        'amount': str(instance.amount),
+        'amount': str(instance.amount_clp),
         'category': instance.category.name if instance.category else None,
         'project': instance.project.name if instance.project else None,
         'user': instance.user.username if instance.user else None,

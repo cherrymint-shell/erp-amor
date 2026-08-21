@@ -67,8 +67,14 @@
                         <td style="font-weight:600; color:var(--efintel-dark); font-size: 0.85rem;">
                             {{ expense.description|truncatechars:40 }}<br>
                             <span style="font-size:0.65rem; color:var(--efintel-gray);">{{ expense.responsible_person.username|default:expense.user.username }}</span>
-                            {% if expense.documents.first %}
-                            <br><a href="{{ expense.documents.first.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none; display:inline-flex; align-items:center; gap:0.2rem; margin-top:0.2rem;"><i data-lucide="paperclip" style="width:10px;"></i> Evidencia Adjunta</a>
+                            {% if expense.documents.all %}
+                            <div style="margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.2rem;">
+                                {% for doc in expense.documents.all %}
+                                <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none; display:inline-flex; align-items:center; gap:0.2rem;" title="{{ doc.title|default:doc.file.name }}">
+                                    <i data-lucide="paperclip" style="width:10px;"></i> {{ doc.title|default:doc.file.name|truncatechars:25 }}
+                                </a>
+                                {% endfor %}
+                            </div>
                             {% endif %}
                         </td>
                         <td class="amount-cell">

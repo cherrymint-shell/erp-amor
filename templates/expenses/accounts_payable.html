@@ -2,11 +2,18 @@
 {% load humanize %}
 
 {% block content %}
-<div class="view-header">
+<div class="view-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
     <div class="view-title">
         <h2>Cuentas por Pagar (CXP)</h2>
         <p>Consolidado de deudas por proveedor en estado Solicitado a Finanzas.</p>
     </div>
+    {% if debts %}
+    <div>
+        <a href="{% url 'export_bank_transfer_csv' %}" class="btn-primary" style="background: var(--efintel-blue); text-decoration: none; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.6rem 1rem;">
+            <i data-lucide="download" style="width:16px;"></i> Exportar Nómina de Transferencias (CSV)
+        </a>
+    </div>
+    {% endif %}
 </div>
 
 <section class="main-content">

@@ -18,6 +18,7 @@ urlpatterns = [
     
     # Export / Import
     path('gastos/exportar/csv/', views.export_expenses_csv, name='export_csv'),
+    path('gastos/exportar/transferencias/', views.export_bank_transfer_csv, name='export_bank_transfer_csv'),
     
     path('proyectos/', views.project_list, name='project_list'),
     
