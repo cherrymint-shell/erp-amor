@@ -12,6 +12,12 @@ urlpatterns = [
     path('gastos/<int:pk>/eliminar/', views.expense_delete, name='expense_delete'),
     path('gastos/documento/<int:pk>/eliminar/', views.delete_document, name='delete_document'),
     
+    # Rendiciones Agrupadas (Informes de Viaje / Faena)
+    path('rendiciones/', views.expense_report_list, name='expense_report_list'),
+    path('rendiciones/nueva/', views.expense_report_create, name='expense_report_create'),
+    path('rendiciones/<int:pk>/', views.expense_report_detail, name='expense_report_detail'),
+    path('rendiciones/<int:pk>/accion/<str:action>/', views.expense_report_action, name='expense_report_action'),
+    
     # Flujo de aprobación y Cuentas por Pagar
     path('gastos/cuentas-por-pagar/', views.accounts_payable, name='accounts_payable'),
     path('gastos/<int:pk>/aprobar/<str:action>/', views.approve_expense, name='approve_expense'),
@@ -21,6 +27,8 @@ urlpatterns = [
     path('gastos/exportar/transferencias/', views.export_bank_transfer_csv, name='export_bank_transfer_csv'),
     
     path('proyectos/', views.project_list, name='project_list'),
+    path('proyectos/<int:pk>/', views.project_detail, name='project_detail'),
+    path('proyectos/<int:pk>/fase/nueva/', views.project_add_phase, name='project_add_phase'),
     
     path('gestion/', views.gestion_panel, name='gestion_panel'),
     path('gestion/configuracion/', views.settings_edit, name='settings_edit'),
@@ -40,4 +48,9 @@ urlpatterns = [
     path('gestion/responsables/nuevo/', views.responsable_create, name='responsable_create'),
     path('gestion/responsables/<int:pk>/editar/', views.responsable_edit, name='responsable_edit'),
     path('gestion/responsables/<int:pk>/eliminar/', views.responsable_delete, name='responsable_delete'),
+    
+    # SII AJAX Endpoints
+    path('api/sii/validate-rut/', views.api_sii_validate_rut, name='api_sii_validate_rut'),
+    path('api/sii/taxpayer-info/', views.api_sii_taxpayer_info, name='api_sii_taxpayer_info'),
+    path('api/sii/calculate-taxes/', views.api_sii_calculate_taxes, name='api_sii_calculate_taxes'),
 ]

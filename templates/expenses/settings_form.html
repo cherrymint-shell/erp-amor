@@ -8,11 +8,20 @@
             <form method="post">
                 {% csrf_token %}
                 
-                <div class="form-group">
-                    <label for="{{ form.global_budget.id_for_label }}">Presupuesto General Asignado ($)</label>
-                    {{ form.global_budget }}
-                    {% if form.global_budget.errors %}
-                        <div style="color: var(--danger); font-size: 0.8rem; margin-top: 0.25rem;">{{ form.global_budget.errors }}</div>
+                <div class="form-group" style="margin-bottom:1.5rem;">
+                    <label for="{{ form.iva_rate.id_for_label }}">Tasa de IVA (% Dinámico Configurable)</label>
+                    {{ form.iva_rate }}
+                    {% if form.iva_rate.errors %}
+                        <div style="color: var(--efintel-danger); font-size: 0.8rem; margin-top: 0.25rem;">{{ form.iva_rate.errors }}</div>
+                    {% endif %}
+                    <small style="color:var(--efintel-gray);">Porcentaje oficial para cálculo de impuesto IVA en facturas y órdenes de compra (Ej: 19.00).</small>
+                </div>
+
+                <div class="form-group" style="margin-bottom:1.5rem;">
+                    <label for="{{ form.usd_exchange_rate.id_for_label }}">Tasa de Cambio USD / CLP por Defecto</label>
+                    {{ form.usd_exchange_rate }}
+                    {% if form.usd_exchange_rate.errors %}
+                        <div style="color: var(--efintel-danger); font-size: 0.8rem; margin-top: 0.25rem;">{{ form.usd_exchange_rate.errors }}</div>
                     {% endif %}
                 </div>
 

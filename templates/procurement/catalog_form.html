@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="page-view active">
+  <div class="view-header">
+    <div class="view-title">
+      <h2><i data-lucide="package-plus" style="color:var(--efintel-blue);"></i> {{ title|default:"Ítem de Catálogo de Compras" }}</h2>
+      <p>Parametrización de bienes, insumos, arriendos (vehículos/oficinas) y licencias técnicas.</p>
+    </div>
+    <div>
+      <a href="{% url 'procurement:catalog_list' %}" class="btn-primary" style="background:var(--efintel-gray); text-decoration:none;">
+        <i data-lucide="arrow-left" style="width:16px;"></i> Volver
+      </a>
+    </div>
+  </div>
+
+  <div class="data-card" style="max-width:800px; margin:0 auto; padding:2rem;">
+    <form method="post" class="modern-form">
+      {% csrf_token %}
+      {% include "partials/_form_grid.html" %}
+      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
+        <a href="{% url 'procurement:catalog_list' %}" class="btn-secondary" style="text-decoration:none;">Cancelar</a>
+        <button type="submit" class="btn-primary"><i data-lucide="save" style="width:16px;"></i> Guardar Ítem de Catálogo</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

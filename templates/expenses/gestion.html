@@ -391,16 +391,22 @@
         <div id="tab-config" class="tab-content">
             <div style="margin-bottom: 1.5rem;">
                 <h2 style="color: var(--efintel-petroleum); margin-bottom: 0.25rem;">Configuración General del Sistema</h2>
-                <p style="color: var(--efintel-gray); font-size: 0.9rem;">Parámetros y límites globales del ERP.</p>
+                <p style="color: var(--efintel-gray); font-size: 0.9rem;">Parámetros de Impuestos y Tasas globales del ERP.</p>
             </div>
-            <div style="max-width: 500px; display: flex; flex-direction: column; gap: 1.5rem;">
-                <div class="data-card" style="padding: 2rem;">
-                    <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Presupuesto General Asignado</div>
-                    <div style="font-size: 2.5rem; font-weight: 700; color: var(--efintel-petroleum);">${{ settings.global_budget|floatformat:"0"|intcomma|default:"100000" }}</div>
+            <div style="max-width: 600px; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                <div class="data-card" style="padding: 1.5rem;">
+                    <div style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight:600;">Tasa de IVA (% Dinámico SII)</div>
+                    <div style="font-size: 2.2rem; font-weight: 700; color: var(--efintel-petroleum);">{{ settings.iva_rate|default:"19.00" }}%</div>
                 </div>
-                <div>
-                    <a href="{% url 'settings_edit' %}" class="btn-primary" style="text-decoration: none;">Modificar Presupuesto General</a>
+                <div class="data-card" style="padding: 1.5rem;">
+                    <div style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight:600;">Tasa de Cambio USD / CLP</div>
+                    <div style="font-size: 2.2rem; font-weight: 700; color: var(--efintel-petroleum);">${{ settings.usd_exchange_rate|floatformat:"0"|default:"950" }}</div>
                 </div>
+            </div>
+            <div style="margin-top: 1.5rem;">
+                <a href="{% url 'settings_edit' %}" class="btn-primary" style="text-decoration: none;">
+                    <i data-lucide="sliders" style="width:16px;"></i> Modificar Parámetros del Sistema
+                </a>
             </div>
         </div>
 

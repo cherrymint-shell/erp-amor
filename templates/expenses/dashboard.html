@@ -15,10 +15,10 @@
     </div>
   </div>
 
-  <div class="kpi-grid-3">
+  <div class="kpi-grid-2" style="display:grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
     <div class="kpi-card accent-blue">
       <div class="kpi-header">
-        <span class="kpi-title">EJECUCIÓN HISTÓRICA / MES</span>
+        <span class="kpi-title">EJECUCIÓN HISTÓRICA ACUMULADA</span>
         <div class="kpi-icon"><i data-lucide="credit-card"></i></div>
       </div>
       <div class="kpi-value" id="kpi-spend">${{ total_all|floatformat:"0"|intcomma }} CLP</div>
@@ -27,25 +27,17 @@
       </div>
     </div>
 
-    <div class="kpi-card accent-turquoise">
-      <div class="kpi-header">
-        <span class="kpi-title">PRESUPUESTO GENERAL I+D+i</span>
-        <div class="kpi-icon"><i data-lucide="wallet"></i></div>
-      </div>
-      <div class="kpi-value" id="kpi-remaining">${{ global_budget|floatformat:"0"|intcomma }} CLP</div>
-      <div class="kpi-subtext">
-        <span>Saldo Restante: ${{ remaining_budget|floatformat:"0"|intcomma }} CLP</span>
-      </div>
-    </div>
-
     <div class="kpi-card accent-success">
       <div class="kpi-header">
-        <span class="kpi-title">PROYECTOS ACTIVOS</span>
+        <span class="kpi-title">PROYECTOS Y CENTROS ACTIVOS</span>
         <div class="kpi-icon"><i data-lucide="trending-up"></i></div>
       </div>
-      <div class="kpi-value" id="kpi-evm">{{ project_count }}</div>
+      <div class="kpi-value" id="kpi-evm">{{ project_count_active }} <span style="font-size:1rem; font-weight:500; color:var(--efintel-gray);">/ {{ project_count_total }} Totales</span></div>
       <div class="kpi-subtext">
-        <span class="status-dot green"></span> <span style="font-weight:600; color:var(--efintel-dark);">En línea</span>
+        <span class="status-dot green"></span> 
+        <span style="font-weight:600; color:var(--efintel-dark);">
+          {{ project_count_active }} Activos · {{ project_count_paused }} Pausados · {{ project_count_completed }} Terminados
+        </span>
       </div>
     </div>
   </div>
@@ -100,9 +92,14 @@
                 {% if expense.documents.all %}
                 <div style="margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.2rem;">
                     {% for doc in expense.documents.all %}
-                    <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none; display:inline-flex; align-items:center; gap:0.2rem;" title="{{ doc.title|default:doc.file.name }}">
-                        <i data-lucide="paperclip" style="width:10px;"></i> {{ doc.title|default:doc.file.name|truncatechars:25 }}
-                    </a>
+                    <div style="display:inline-flex; align-items:center; gap:0.3rem;">
+                        <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;" title="{{ doc.title|default:doc.file.name }}">
+                            <i data-lucide="paperclip" style="width:10px;"></i> {{ doc.title|default:doc.file.name|truncatechars:20 }}
+                        </a>
+                        <button type="button" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|escapejs }}', {% if doc.is_pdf %}true{% else %}false{% endif %})" style="background:none; border:none; color:#0284c7; cursor:pointer; padding:0; font-size:0.65rem;" title="Vista Previa Modal">
+                            <i data-lucide="eye" style="width:12px;"></i>
+                        </button>
+                    </div>
                     {% endfor %}
                 </div>
                 {% endif %}

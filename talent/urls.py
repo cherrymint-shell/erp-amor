@@ -1,0 +1,17 @@
+from django.urls import path
+from . import views
+
+app_name = 'talent'
+
+urlpatterns = [
+    path('', views.candidate_list, name='talent_index'),
+    path('especialistas/', views.candidate_list, name='candidate_list'),
+    path('especialistas/nuevo/', views.candidate_create, name='candidate_create'),
+    path('especialistas/<int:pk>/', views.candidate_detail, name='candidate_detail'),
+    path('especialistas/<int:pk>/editar/', views.candidate_edit, name='candidate_edit'),
+    
+    # Evaluaciones 7D
+    path('evaluaciones/nueva/', views.evaluation_create, name='evaluation_create'),
+    path('especialistas/<int:candidate_pk>/evaluar/', views.evaluation_create, name='evaluation_for_candidate'),
+    path('evaluaciones/<int:pk>/', views.evaluation_detail, name='evaluation_detail'),
+]
