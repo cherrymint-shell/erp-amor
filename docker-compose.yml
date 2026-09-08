@@ -37,6 +37,12 @@ services:
       - db
       - redis
 
+  tax-api:
+    build: ./tax_api
+    ports:
+      - "8001:8000"
+    restart: unless-stopped
+
   celery:
     build: .
     command: celery -A config worker -l info
