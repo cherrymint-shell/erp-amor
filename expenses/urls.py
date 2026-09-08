@@ -6,8 +6,8 @@ urlpatterns = [
     path('logout/', views.logout_view, name='logout'),
     
     path('', views.dashboard, name='dashboard'),
-    path('gastos/', views.expense_list, name='expense_list'),
-    path('gastos/nuevo/', views.expense_create, name='expense_create'),
+    path('gastos/', views.ExpenseListView.as_view(), name='expense_list'),
+    path('gastos/nuevo/', views.ExpenseCreateView.as_view(), name='expense_create'),
     path('gastos/<int:pk>/editar/', views.expense_edit, name='expense_edit'),
     path('gastos/<int:pk>/eliminar/', views.expense_delete, name='expense_delete'),
     path('gastos/documento/<int:pk>/eliminar/', views.delete_document, name='delete_document'),
