@@ -220,3 +220,10 @@ Los mensajes de commit deben seguir esta estructura:
 - `test:` Agregar o modificar pruebas.
 
 *Ejemplo:* `feat(gastos): agregar soporte multidivisa para proveedores`
+
+---
+
+## Documentación y Manuales
+
+- [Manual de Usuario Final](docs/MANUAL_USUARIO.md): Guía paso a paso sobre cómo utilizar el ERP, registrar gastos, el flujo de aprobación y monitorear proyectos.
+
