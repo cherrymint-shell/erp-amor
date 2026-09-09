@@ -1,8 +1,8 @@
 FROM python:3.12-slim
 
 # Establecer variables de entorno
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
 # Establecer directorio de trabajo
 WORKDIR /app
