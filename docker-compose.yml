@@ -1,6 +1,6 @@
 services:
   web:
-    image: git.controlmc.click/ginevra_oa/erp-efintel-2026/web:latest
+    build: .
     command: gunicorn config.asgi:application -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000 --workers 3
     restart: unless-stopped
     environment:
@@ -34,7 +34,7 @@ services:
     mem_limit: 512m
 
   celery:
-    image: git.controlmc.click/ginevra_oa/erp-efintel-2026/web:latest
+    build: .
     command: celery -A config worker -l info --concurrency=2
     restart: unless-stopped
     environment:
@@ -46,7 +46,7 @@ services:
     mem_limit: 512m
 
   tax-api:
-    image: git.controlmc.click/ginevra_oa/erp-efintel-2026/tax-api:latest
+    build: ./tax_api
     restart: unless-stopped
     networks:
       - internal
