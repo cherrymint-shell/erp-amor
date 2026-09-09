@@ -9,6 +9,7 @@ services:
     restart: unless-stopped
     environment:
       REDIS_URL: redis://redis:6379/0
+      CSRF_TRUSTED_ORIGINS: "https://${APP_DOMAIN}"
     volumes:
       - erp_media:/app/media
       - erp_static:/app/static
