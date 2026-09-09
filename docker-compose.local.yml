@@ -5,20 +5,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    # Sobrescribimos el comando de producción (gunicorn) por el servidor de desarrollo de Django
-    # Esto habilita el hot-reloading automático cuando editas código.
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
-      # Montamos todo el código local dentro del contenedor
       - .:/app
       - local_media:/app/media
     ports:
-      # Exponemos el puerto 8000 a tu localhost
       - "8000:8000"
     environment:
       - DEBUG=1
       - USE_S3=False
-      # Al no definir DATABASE_URL, Django usa SQLite local automáticamente
+      - REDIS_URL=redis://redis:6379/0
     depends_on:
       - redis
 
@@ -32,6 +28,7 @@ services:
     environment:
       - DEBUG=1
       - USE_S3=False
+      - REDIS_URL=redis://redis:6379/0
     depends_on:
       - redis
 
