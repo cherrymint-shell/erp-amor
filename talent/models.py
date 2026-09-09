@@ -107,7 +107,7 @@ class EvaluationRubric7D(models.Model):
     7. Capacidad de Innovación e I+D+i: 10%
     Vigencia: 12 meses.
     """
-    candidate = models.ForeignKey(SpecialistCandidate, on_delete=models.CASCADE, related_name='evaluations', verbose_name="Especialista Candidato")
+    candidate = models.ForeignKey(SpecialistCandidate, on_delete=models.PROTECT, related_name='evaluations', verbose_name="Especialista Candidato")
     evaluator = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name="Evaluador Líder")
     evaluation_date = models.DateField(default=date.today, verbose_name="Fecha de Evaluación")
     
