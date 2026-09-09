@@ -55,3 +55,5 @@ whitenoise==6.7.0
 django-storages==2.14.2
 boto3==1.34.69
 requests==2.31.0
+uvicorn[standard]
+gunicorn
