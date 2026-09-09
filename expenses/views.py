@@ -11,6 +11,25 @@ from .mixins import RoleRequiredMixin
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+
+from django.contrib.auth.decorators import user_passes_test
+from django.core.exceptions import PermissionDenied
+
+def admin_or_finance_required(view_func):
+    def check_perms(user):
+        if not user.is_authenticated:
+            return False
+        if user.is_superuser:
+            return True
+        groups = user.groups.values_list('name', flat=True)
+        return 'Administrador' in groups or 'Administrador Finanzas' in groups
+    
+    actual_decorator = user_passes_test(
+        check_perms,
+        login_url='/',  # Redirects to home or login
+    )
+    return actual_decorator(view_func)
+
 from django.views.decorators.cache import cache_page
 from django.contrib.auth import login, authenticate, logout
 from django.contrib import messages
@@ -801,6 +820,7 @@ def responsable_delete(request, pk):
 from django.db.models import Sum, Count
 
 @login_required
+@admin_or_finance_required
 def accounts_payable(request):
     user_groups = request.user.groups.values_list('name', flat=True)
     is_finanzas = 'Administrador Finanzas' in user_groups or request.user.is_superuser or 'Administrador' in user_groups

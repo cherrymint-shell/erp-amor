@@ -1,3 +1,4 @@
+from simple_history.models import HistoricalRecords
 from django.db import models
 from django.contrib.auth.models import User
 from expenses.models import Project, Category, Vendor
@@ -124,6 +125,7 @@ class RequisitionItem(models.Model):
 
 
 class PurchaseOrder(models.Model):
+    history = HistoricalRecords()
     """
     Orden de Compra Oficial (OC-2026-XXXX).
     Cálculo formal Neto + 19% IVA = Total Facturable.

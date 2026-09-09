@@ -245,9 +245,7 @@
 </div>
 
 <!-- Chilean regions JSON data -->
-<script id="regions-communes-data" type="application/json">
-    {{ regions_communes_json|safe }}
-</script>
+{{ regions_communes_json|json_script:'regions-communes-data' }}
 
 <style>
   [x-cloak] { display: none !important; }

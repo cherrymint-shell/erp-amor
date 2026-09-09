@@ -8,6 +8,8 @@ def role_required(*group_names):
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                return redirect('login')
             if request.user.is_superuser:
                 return view_func(request, *args, **kwargs)
             user_groups = request.user.groups.values_list('name', flat=True)

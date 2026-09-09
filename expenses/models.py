@@ -1,3 +1,4 @@
+from simple_history.models import HistoricalRecords
 from django.db import models
 from django.contrib.auth.models import User
 from decimal import Decimal
@@ -61,6 +62,7 @@ class CatalogModel(TimeStampedModel):
         abstract = True
 
 class Project(CatalogModel):
+    history = HistoricalRecords()
     
     manager = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='managed_projects', verbose_name="Encargado / Director")
     parent = models.ForeignKey('self', on_delete=models.PROTECT, null=True, blank=True, related_name='children', verbose_name="Portafolio / Proyecto Padre")
@@ -205,6 +207,7 @@ class ExpenseReport(models.Model):
 
 
 class Expense(TimeStampedModel):
+    history = HistoricalRecords()
     expense_code = models.CharField(max_length=50, unique=True, default=uuid.uuid4, verbose_name="Código Transacción")
     report = models.ForeignKey(ExpenseReport, on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses', verbose_name="Informe de Rendición (Opcional)")
     project = models.ForeignKey(Project, on_delete=models.PROTECT, related_name='expenses', verbose_name="Proyecto")

@@ -58,3 +58,6 @@ requests==2.31.0
 uvicorn[standard]
 gunicorn
 django-widget-tweaks==1.5.0
+django-axes==6.4.0
+django-simple-history==3.4.0
+python-magic==0.4.27

@@ -68,9 +68,10 @@
         {% endfor %}
       </div>
 
+{{ regions_json|json_script:'regions-data' }}
 <script>
 function regionComunaData() {
-  const data = {{ regions_json|safe }};
+  const data = JSON.parse(document.getElementById('regions-data').textContent);
   const initialCity = "{{ form.city.value|default:'' }}";
   
   let initReg = "";

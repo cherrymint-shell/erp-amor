@@ -148,7 +148,15 @@
 {% endblock %}
 
 {% block extra_js %}
+
+<!-- Datos inyectados de forma segura contra XSS -->
+{{ category_labels_json|json_script:"cat-labels-data" }}
+{{ category_data_json|json_script:"cat-data-data" }}
+{{ project_labels_json|json_script:"proj-labels-data" }}
+{{ project_data_json|json_script:"proj-data-data" }}
+
 <script>
+
   document.addEventListener('DOMContentLoaded', function() {
     // Colores corporativos EFINTEL
     const colors = [
@@ -162,11 +170,11 @@
     ];
 
     // Data inyectada desde el backend (JSON)
-    const catLabels = JSON.parse('{{ category_labels_json|safe }}');
-    const catData = JSON.parse('{{ category_data_json|safe }}');
+    const catLabels = JSON.parse(document.getElementById('cat-labels-data').textContent);
+    const catData = JSON.parse(document.getElementById('cat-data-data').textContent);
     
-    const projLabels = JSON.parse('{{ project_labels_json|safe }}');
-    const projData = JSON.parse('{{ project_data_json|safe }}');
+    const projLabels = JSON.parse(document.getElementById('proj-labels-data').textContent);
+    const projData = JSON.parse(document.getElementById('proj-data-data').textContent);
 
     // 1. Gráfico de Dona: Categorías
     if (document.getElementById('categoryChart') && catData.length > 0) {
