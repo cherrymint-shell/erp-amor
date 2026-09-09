@@ -8,9 +8,7 @@ services:
     environment:
       REDIS_URL: redis://redis:6379/0
       # Django necesita escuchar en 0.0.0.0 (ya lo hace gunicorn)
-    volumes:
-      - ${PROJECT_SPACE:-.}/media:/app/media
-      - ${PROJECT_SPACE:-.}/static:/app/static
+        # No necesitamos volúmenes locales porque los archivos van a Supabase S3
     networks:
       - controlmc_proxy
       - internal
@@ -30,8 +28,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    volumes:
-      - ${PROJECT_SPACE:-.}/redis_data:/data
+    # Redis actuará como caché y broker efímero, no necesita volumen persistente
     networks:
       - internal
     mem_limit: 512m
