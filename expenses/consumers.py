@@ -19,11 +19,7 @@ class ExpenseConsumer(AsyncWebsocketConsumer):
 
     # Recibir actualización desde el Channel Layer
     async def expense_update(self, event):
-        expense_data = event['expense']
-        action = event['action']
+        html_payload = event['html']
         
-        # Enviar actualización por WebSocket al cliente
-        await self.send(text_data=json.dumps({
-            'action': action,
-            'expense': expense_data
-        }))
+        # Enviar actualización por WebSocket al cliente (HTMX espera HTML puro, no JSON)
+        await self.send(text_data=html_payload)
