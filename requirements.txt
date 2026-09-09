@@ -49,7 +49,7 @@ ujson==5.13.0
 vine==5.1.0
 wcwidth==0.8.3
 wheel==0.42.0
-zope.interface==8.5
+zope.interface==8.6
 
 whitenoise==6.7.0
 django-storages==2.14.2
