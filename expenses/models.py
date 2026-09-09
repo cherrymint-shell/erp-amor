@@ -137,8 +137,14 @@ class Category(CatalogModel):
 
 
 class Vendor(TimeStampedModel):
+    PROVIDER_TYPE_CHOICES = [
+        ('BIENES', 'Proveedor de Bienes'),
+        ('SERVICIOS', 'Proveedor de Servicios'),
+        ('AMBOS', 'Bienes y Servicios'),
+    ]
     rut = models.CharField(max_length=15, unique=True, verbose_name="RUT Proveedor")
     name = models.CharField(max_length=200, verbose_name="Razón Social / Nombre")
+    provider_type = models.CharField(max_length=20, choices=PROVIDER_TYPE_CHOICES, default='BIENES', verbose_name="Clasificación")
     business_line = models.CharField(max_length=200, blank=True, null=True, verbose_name="Giro Comercial")
     
     bank = models.CharField(max_length=100, blank=True, null=True, verbose_name="Banco")

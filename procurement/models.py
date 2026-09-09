@@ -154,7 +154,8 @@ class PurchaseOrder(models.Model):
 
     def recalculate_totals(self):
         neto = sum(item.subtotal_net for item in self.items.all())
-        iva = (neto * Decimal('0.19')).quantize(Decimal('1'))
+        iva_rate = Decimal(str(self.tax_rate or '19.00')) / Decimal('100.0')
+        iva = (neto * iva_rate).quantize(Decimal('1'))
         total = neto + iva
         self.net_amount_clp = neto
         self.tax_amount_clp = iva

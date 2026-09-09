@@ -14,8 +14,11 @@
         <div style="margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.2rem;">
             {% for doc in expense.documents.all %}
             <div style="display:inline-flex; align-items:center; gap:0.3rem;">
-                <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;" title="{{ doc.title|default:doc.file.name }}">
-                    <i data-lucide="paperclip" style="width:10px;"></i> {{ doc.title|default:doc.file.name|truncatechars:20 }}
+                <a href="javascript:void(0);" onclick="openPreview('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}')" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;" title="Ver Evidencia">
+                    <i data-lucide="eye" style="width:10px;"></i> {{ doc.title|default:doc.file.name|truncatechars:20 }}
+                </a>
+                <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-gray);" title="Descargar">
+                    <i data-lucide="download" style="width:10px;"></i>
                 </a>
             </div>
             {% endfor %}
