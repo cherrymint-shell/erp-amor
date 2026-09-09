@@ -69,6 +69,9 @@
       <i data-lucide="award" style="width:16px;"></i> Cartera Talento
     </a>
     {% if 'Administrador Finanzas' in request.user.groups.all.0.name or 'Administrador' in request.user.groups.all.0.name or request.user.is_superuser %}
+    <a href="{% url 'f29_simulator' %}" class="nav-tab {% if request.resolver_match.url_name == 'f29_simulator' %}active{% endif %}">
+      <i data-lucide="calculator"></i> Simulador F29
+    </a>
     <a href="{% url 'accounts_payable' %}" class="nav-tab {% if request.resolver_match.url_name == 'accounts_payable' %}active{% endif %}">
       <i data-lucide="calculator" style="width:16px;"></i> Cuentas por Pagar (CXP)
     </a>

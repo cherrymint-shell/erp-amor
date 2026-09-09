@@ -1,5 +1,4 @@
-version: "3.8"
-
+version: '3.8'
 services:
   web:
     build:
@@ -7,37 +6,40 @@ services:
       dockerfile: Dockerfile
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
-      - .:/app
-      - local_media:/app/media
+    - .:/app
+    - local_media:/app/media
     ports:
-      - "8000:8000"
+    - 8000:8000
     environment:
-      - DEBUG=1
-      - USE_S3=False
-      - REDIS_URL=redis://redis:6379/0
-      # Forzamos SQLite local para que ignore el .env de producción si existe
-      - DATABASE_URL=sqlite:////app/db.sqlite3
+    - DEBUG=1
+    - USE_S3=False
+    - REDIS_URL=redis://redis:6379/0
+    - DATABASE_URL=sqlite:////app/db.sqlite3
     depends_on:
-      - redis
-
+    - redis
   celery:
     build:
       context: .
       dockerfile: Dockerfile
     command: celery -A config worker -l info
     volumes:
-      - .:/app
+    - .:/app
     environment:
-      - DEBUG=1
-      - USE_S3=False
-      - REDIS_URL=redis://redis:6379/0
+    - DEBUG=1
+    - USE_S3=False
+    - REDIS_URL=redis://redis:6379/0
     depends_on:
-      - redis
-
+    - redis
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
-
+    - 6379:6379
+  tax-api:
+    build:
+      context: ./tax_api
+      dockerfile: Dockerfile
+    ports:
+    - 8001:8000
+    mem_limit: 256m
 volumes:
-  local_media:
+  local_media: null

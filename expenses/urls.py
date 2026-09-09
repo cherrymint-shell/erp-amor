@@ -26,6 +26,7 @@ urlpatterns = [
     path('gastos/exportar/csv/', views.export_expenses_csv, name='export_csv'),
     path('gastos/exportar/transferencias/', views.export_bank_transfer_csv, name='export_bank_transfer_csv'),
     
+    path('f29/simulador/', views.f29_simulator, name='f29_simulator'),
     path('proyectos/', views.project_list, name='project_list'),
     path('proyectos/<int:pk>/', views.project_detail, name='project_detail'),
     path('proyectos/<int:pk>/fase/nueva/', views.project_add_phase, name='project_add_phase'),
