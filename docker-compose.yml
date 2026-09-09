@@ -51,15 +51,6 @@ services:
       - redis
     mem_limit: 512m
 
-  tax-api:
-    build:
-      context: ./tax_api
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    networks:
-      - internal
-    mem_limit: 256m
-
 networks:
   controlmc_proxy:
     external: true
