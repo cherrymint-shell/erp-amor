@@ -3,6 +3,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 from django.contrib.auth.models import User, Group
+from django.db.models import Q
 from .models import (
     Expense, Project, Category, SystemSetting, UserProfile, Document,
     CurrencyEnum, ExpenseTypeEnum, Vendor, VehicleOwnershipEnum,
@@ -216,7 +217,7 @@ class ExpenseForm(forms.ModelForm):
         else:
             # Si NO es rendición, pasa al centro de costos I+D+i
             if not project:
-                idi_proj = Project.objects.filter(models.Q(code__icontains='IDI') | models.Q(name__icontains='I+D+i') | models.Q(type=ExpenseTypeEnum.COSTO_DIRECTO)).first()
+                idi_proj = Project.objects.filter(Q(code__icontains='IDI') | Q(name__icontains='I+D+i') | Q(type=ExpenseTypeEnum.COSTO_DIRECTO)).first()
                 if idi_proj:
                     cleaned_data['project'] = idi_proj
 
@@ -249,7 +250,7 @@ class ExpenseForm(forms.ModelForm):
             duplicates = SIIService.check_duplicate_expense(
                 expense_model=Expense,
                 vendor_id=vendor.id if vendor else None,
-                amount_clp=amount,
+                amount_clp=amount_clp,
                 date_val=date_val,
                 document_number=doc_num,
                 exclude_id=self.instance.pk if self.instance else None

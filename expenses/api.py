@@ -34,7 +34,7 @@ def get_projects(request):
     Obtiene la lista de proyectos reales (excluye Portafolios y Centros de Costo).
     """
     # Proyectos reales: parent__parent__isnull=False
-    qs = Project.objects.filter(parent__parent__isnull=False, status='Activo').order_by('name')
+    qs = Project.objects.filter(parent__parent__isnull=False, status='ACTIVO').order_by('name')
     return [ProjectOut(id=p.id, code=p.code, name=p.name) for p in qs]
 
 class TaxCalculationResponse(BaseModel):
@@ -47,7 +47,7 @@ def calculate_tax(request, amount: float, tax_type: str):
     """
     Calcula el impuesto y el total basado en el tipo de documento.
     """
-    res = SIIService.calculate_taxes(amount, tax_type)
+    res = SIIService.calculate_taxes(Decimal(str(amount)), tax_type)
     return TaxCalculationResponse(
         net_amount=float(res['net_amount']),
         tax_amount=float(res['tax_amount']),

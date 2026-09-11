@@ -43,7 +43,7 @@ from django.http import JsonResponse, HttpResponse
 import json
 import os
 
-from .models import Expense, Project, Category, SystemSetting, UserProfile, AuditLog, ApprovalStatusEnum, CurrencyEnum, Vendor, Document
+from .models import Expense, Project, Category, SystemSetting, UserProfile, AuditLog, ApprovalStatusEnum, CurrencyEnum, Vendor, Document, TaxTypeEnum
 from .forms import ExpenseForm, ProjectForm, SystemSettingForm, ResponsableForm, CategoryForm, VendorForm
 from .decorators import role_required
 from django.contrib.auth.models import User, Group
@@ -840,41 +840,7 @@ def accounts_payable(request):
     
     return render(request, 'expenses/accounts_payable.html', {'debts': debts})
 
-@login_required
-@role_required('Administrador')
-def category_create(request):
-    if request.method == 'POST':
-        form = CategoryForm(request.POST)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Categoría creada exitosamente.')
-            return redirect('gestion_panel')
-    else:
-        form = CategoryForm()
-    return render(request, 'expenses/category_form.html', {'form': form})
 
-@login_required
-@role_required('Administrador')
-def category_edit(request, pk):
-    category = get_object_or_404(Category, pk=pk)
-    if request.method == 'POST':
-        form = CategoryForm(request.POST, instance=category)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Categoría actualizada exitosamente.')
-            return redirect('gestion_panel')
-    else:
-        form = CategoryForm(instance=category)
-    return render(request, 'expenses/category_form.html', {'form': form})
-
-@login_required
-@role_required('Administrador')
-def category_delete(request, pk):
-    category = get_object_or_404(Category, pk=pk)
-    if request.method == 'POST':
-        category.delete()
-        messages.success(request, 'Categoría eliminada.')
-    return redirect('gestion_panel')
 
 @login_required
 def delete_document(request, pk):

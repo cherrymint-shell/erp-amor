@@ -32,3 +32,25 @@ __MACOSX/
 # Environment variables
 .env
 .env.local
+
+# Database artifacts
+db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
+datadump.json
+
+# Static collection
+staticfiles/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Env variants
+.env.*
+!.env.example

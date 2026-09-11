@@ -181,7 +181,7 @@ def import_expenses_from_excel(file, user):
                     if 'EXENTO' in imp_raw:
                         expense.tax_type = TaxTypeEnum.EXENTO
                     elif 'HONORARIO' in imp_raw:
-                        expense.tax_type = TaxTypeEnum.BOLETA_HONORARIOS
+                        expense.tax_type = TaxTypeEnum.HONORARIOS
                     else:
                         expense.tax_type = TaxTypeEnum.IVA_19
                         

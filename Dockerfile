@@ -7,27 +7,34 @@ ENV PYTHONUNBUFFERED=1
 # Establecer directorio de trabajo
 WORKDIR /app
 
+# Crear un usuario no-root por seguridad ANTES de copiar
+RUN adduser --disabled-password djangouser
+
 # Instalar dependencias del sistema
 RUN apt-get update && apt-get install -y \
     postgresql-client \
     netcat-traditional \
     libmagic1 \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Instalar dependencias de Python
 COPY requirements.txt /app/
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --upgrade pip && pip install --no-cache-dir -r requirements.txt
 
 # Copiar el proyecto
-COPY . /app/
+COPY --chown=djangouser:djangouser . /app/
+
+# Dar permisos de ejecución al entrypoint
+RUN chmod +x /app/entrypoint.sh
 
 # Exponer el puerto
 EXPOSE 8000
 
-# Crear un usuario no-root por seguridad
-RUN adduser --disabled-password djangouser
-RUN chown -R djangouser:djangouser /app
 USER djangouser
 
-# Comando por defecto para iniciar Gunicorn con Uvicorn workers (Producción)
-CMD ["gunicorn", "config.asgi:application", "-k", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8000", "--workers", "3"]
+# Healthcheck
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+  CMD curl -f http://localhost:8000/login/ || exit 1
+
+ENTRYPOINT ["./entrypoint.sh"]
