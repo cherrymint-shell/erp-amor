@@ -12,11 +12,13 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: true
     
-    - name: Set up Python 3.11
+    - name: Set up Python 3.12
       uses: actions/setup-python@v5
       with:
-        python-version: "3.11"
+        python-version: "3.12"
         cache: 'pip'
         
     - name: Install dependencies
@@ -29,5 +31,6 @@ jobs:
         SECRET_KEY: 'test-key-for-ci'
         DEBUG: 'True'
         DATABASE_URL: 'sqlite:///:memory:'
+        REDIS_URL: 'redis://localhost:6379/0'
       run: |
         python manage.py check
