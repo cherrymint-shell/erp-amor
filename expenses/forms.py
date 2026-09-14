@@ -185,20 +185,32 @@ class ExpenseForm(forms.ModelForm):
     def clean_receipt(self):
         files = self.files.getlist('receipt')
         import magic
+        import os
+        
+        # Límite de tamaño: 10MB por archivo (según restricción de Supabase)
+        MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+        
         for f in files:
+            # Check file size
+            if f.size > MAX_UPLOAD_SIZE:
+                raise forms.ValidationError(f"El archivo '{f.name}' supera el límite de 10MB.")
+                
             # Check extension
-            import os
             ext = os.path.splitext(f.name)[1].lower()
-            if ext not in ['.pdf', '.png', '.jpg', '.jpeg']:
-                raise forms.ValidationError(f"El archivo '{f.name}' no tiene una extensión permitida (PDF, PNG, JPG, JPEG).")
+            if ext not in ['.png', '.jpg', '.jpeg', '.webp', '.gif']:
+                raise forms.ValidationError(f"El archivo '{f.name}' no tiene una extensión permitida (PNG, JPG, JPEG, WEBP, GIF).")
                 
             # Check real MIME type using python-magic
-            # Read first 2048 bytes for signature
             file_header = f.read(2048)
             f.seek(0)
             mime_type = magic.from_buffer(file_header, mime=True)
             
-            allowed_mimes = ['application/pdf', 'image/png', 'image/jpeg']
+            allowed_mimes = [
+                'image/png', 
+                'image/jpeg',
+                'image/webp',
+                'image/gif'
+            ]
             if mime_type not in allowed_mimes:
                 raise forms.ValidationError(f"El contenido de '{f.name}' es malicioso o inválido (Detectado: {mime_type}).")
                 
