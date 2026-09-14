@@ -1,5 +1,16 @@
 version: '3.8'
 services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=efintel_local
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
   web:
     build:
       context: .
@@ -14,9 +25,11 @@ services:
     - DEBUG=1
     - USE_S3=False
     - REDIS_URL=redis://redis:6379/0
-    - DATABASE_URL=sqlite:////app/db.sqlite3
+    - DATABASE_URL=postgresql://postgres:postgres@db:5432/efintel_local
     depends_on:
+    - db
     - redis
+
   celery:
     build:
       context: .
@@ -28,12 +41,16 @@ services:
     - DEBUG=1
     - USE_S3=False
     - REDIS_URL=redis://redis:6379/0
+    - DATABASE_URL=postgresql://postgres:postgres@db:5432/efintel_local
     depends_on:
+    - db
     - redis
+
   redis:
     image: redis:7-alpine
     ports:
     - 6379:6379
+
   tax-api:
     build:
       context: ./tax_api
@@ -41,5 +58,7 @@ services:
     ports:
     - 8001:8000
     mem_limit: 256m
+
 volumes:
   local_media: null
+  postgres_data: null
