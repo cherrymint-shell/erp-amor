@@ -28,6 +28,7 @@ __MACOSX/
 
 # Logs
 *.log
+logs/
 
 # Environment variables
 .env

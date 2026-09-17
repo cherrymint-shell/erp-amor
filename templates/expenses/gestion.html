@@ -411,34 +411,80 @@
         </div>
 
         <!-- Pestaña Bitácora -->
-        <div id="tab-bitacora" class="tab-content">
-            <div style="margin-bottom: 1.5rem;">
-                <h2 style="color: var(--efintel-petroleum); margin-bottom: 0.25rem;">Bitácora de Auditoría y Trazabilidad (Logs)</h2>
-                <p style="color: var(--text-secondary); font-size: 0.9rem;">Historial detallado de operaciones realizadas por los administradores en el sistema.</p>
-            </div>
-            <div class="data-card" style="padding: 1.5rem;">
-                {% for log in logs %}
-                <div class="log-item">
-                    <div class="log-info">
-                        <div class="log-action">
-                            {% if "Creado" in log.action or "Creación" in log.action %}
-                                {{ log.action }}
-                            {% elif "Eliminado" in log.action or "Eliminación" in log.action %}
-                                {{ log.action }}
-                            {% else %}
-                                {{ log.action }}
-                            {% endif %}
-                        </div>
-                        <div class="log-desc">{{ log.description }}</div>
-                    </div>
-                    <div class="log-meta">
-                        <div style="font-weight: 500; color: var(--accent-primary);">@{{ log.user.username|default:"Sistema" }}</div>
-                        <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">{{ log.timestamp|date:"d/m/Y H:i:s" }}</div>
-                    </div>
+        <div id="tab-bitacora" class="tab-content" x-data="{ currentFilter: 'all' }">
+            <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h2 style="color: var(--efintel-petroleum); margin-bottom: 0.25rem;">Bitácora de Auditoría y Trazabilidad (Logs)</h2>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Historial detallado de operaciones, cambios y eventos de seguridad en el sistema.</p>
                 </div>
-                {% empty %}
-                <div style="text-align: center; color: var(--text-secondary); padding: 2rem;">No hay registros en la bitácora de auditoría.</div>
-                {% endfor %}
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" @click="currentFilter = 'all'" :class="currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Todos</button>
+                    <button type="button" @click="currentFilter = 'auth'" :class="currentFilter === 'auth' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Seguridad / Auth</button>
+                    <button type="button" @click="currentFilter = 'create'" :class="currentFilter === 'create' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Creaciones</button>
+                    <button type="button" @click="currentFilter = 'edit'" :class="currentFilter === 'edit' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Modificaciones</button>
+                    <button type="button" @click="currentFilter = 'delete'" :class="currentFilter === 'delete' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Eliminaciones</button>
+                </div>
+            </div>
+
+            <div class="data-card" style="padding: 1.5rem;">
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    {% for log in logs %}
+                        {% with act=log.action|lower ent=log.entity_name|lower %}
+                        <div class="log-item"
+                             x-show="currentFilter === 'all' || 
+                                     (currentFilter === 'auth' && ('{{ ent }}' === 'auth' || '{{ act }}'.includes('sesión') || '{{ act }}'.includes('autenticación'))) ||
+                                     (currentFilter === 'create' && ('{{ act }}'.includes('creación') || '{{ act }}'.includes('creado') || '{{ act }}'.includes('registrado'))) ||
+                                     (currentFilter === 'edit' && ('{{ act }}'.includes('actualización') || '{{ act }}'.includes('modificación') || '{{ act }}'.includes('edición') || '{{ act }}'.includes('aprobado') || '{{ act }}'.includes('rechazado'))) ||
+                                     (currentFilter === 'delete' && ('{{ act }}'.includes('eliminación') || '{{ act }}'.includes('eliminado') || '{{ act }}'.includes('borrado') || '{{ act }}'.includes('fallo')))"
+                             x-transition
+                             style="display: flex; justify-content: space-between; align-items: flex-start; padding: 1rem; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0; gap: 1rem;">
+                            
+                            <div style="display: flex; gap: 1rem; align-items: flex-start;">
+                                <div style="margin-top: 2px;">
+                                    {% if "fallo" in act or "eliminación" in act or "eliminado" in act %}
+                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #fee2e2; color: #b91c1c;">
+                                            <i data-lucide="shield-alert" style="width: 16px; height: 16px;"></i>
+                                        </span>
+                                    {% elif "inicio de sesión" in act %}
+                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #dcfce7; color: #15803d;">
+                                            <i data-lucide="log-in" style="width: 16px; height: 16px;"></i>
+                                        </span>
+                                    {% elif "cierre de sesión" in act %}
+                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #f1f5f9; color: #475569;">
+                                            <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
+                                        </span>
+                                    {% elif "creación" in act or "creado" in act or "registrado" in act %}
+                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0369a1;">
+                                            <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i>
+                                        </span>
+                                    {% else %}
+                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #fef3c7; color: #b45309;">
+                                            <i data-lucide="edit-3" style="width: 16px; height: 16px;"></i>
+                                        </span>
+                                    {% endif %}
+                                </div>
+
+                                <div>
+                                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                                        <span style="font-weight: 600; font-size: 0.9rem; color: #1e293b;">{{ log.action }}</span>
+                                        {% if log.entity_name %}
+                                            <span style="font-size: 0.7rem; background: #e2e8f0; color: #475569; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 500;">{{ log.entity_name }}</span>
+                                        {% endif %}
+                                    </div>
+                                    <div style="font-size: 0.85rem; color: #475569; line-height: 1.4;">{{ log.description }}</div>
+                                </div>
+                            </div>
+
+                            <div style="text-align: right; min-width: 140px;">
+                                <div style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-blue);">@{{ log.user.username|default:"Sistema" }}</div>
+                                <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 0.25rem;">{{ log.timestamp|date:"d/m/Y H:i:s" }}</div>
+                            </div>
+                        </div>
+                        {% endwith %}
+                    {% empty %}
+                        <div style="text-align: center; color: var(--text-secondary); padding: 2rem;">No hay registros en la bitácora de auditoría.</div>
+                    {% endfor %}
+                </div>
             </div>
         </div>
         </div> <!-- End Main Content Area -->
