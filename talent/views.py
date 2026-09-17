@@ -10,6 +10,7 @@ import json
 from .models import SpecialistCandidate, EvaluationRubric7D, SpecialistCategoryEnum, SeniorityEnum, CandidateStatusEnum
 from .forms import SpecialistCandidateForm, EvaluationRubric7DForm
 from .services.rubric import TalentScoringEngine
+from .taxonomy import SPECIALTY_TAXONOMY
 from expenses.chile_regions import REGIONS_COMMUNES
 
 @login_required
@@ -74,7 +75,8 @@ def candidate_create(request):
     return render(request, 'talent/candidate_form.html', {
         'form': form, 
         'title': 'Registrar Nuevo Especialista I+D+i',
-        'regions_json': json.dumps(REGIONS_COMMUNES)
+        'regions_communes': REGIONS_COMMUNES,
+        'taxonomy_data': SPECIALTY_TAXONOMY,
     })
 
 @login_required
@@ -91,7 +93,8 @@ def candidate_edit(request, pk):
     return render(request, 'talent/candidate_form.html', {
         'form': form, 
         'title': f"Editar Especialista: {cand.full_name}",
-        'regions_json': json.dumps(REGIONS_COMMUNES)
+        'regions_communes': REGIONS_COMMUNES,
+        'taxonomy_data': SPECIALTY_TAXONOMY,
     })
 
 @login_required

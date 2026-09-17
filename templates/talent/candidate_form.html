@@ -5,7 +5,7 @@
   <div class="view-header">
     <div class="view-title">
       <h2><i data-lucide="user-check" style="color:var(--efintel-blue);"></i> {{ title }}</h2>
-      <p>Formulario de alta y edición de especialista I+D+i con taxonomía (categorías 1 a 7) y nivel TRL.</p>
+      <p>Formulario de alta y edición de especialista I+D+i con taxonomía oficial (9 Partidas), evidencias auditadas y matriz de dominio técnico.</p>
     </div>
     <div>
       <a href="{% url 'talent:candidate_list' %}" class="btn-primary" style="background:var(--efintel-gray); text-decoration:none;">
@@ -14,113 +14,632 @@
     </div>
   </div>
 
-  <div class="data-card" style="max-width:800px; margin:0 auto; padding:2rem;">
-    <form method="post" class="modern-form">
+  <div class="data-card" style="max-width:960px; margin:0 auto; padding:2.5rem;">
+    <form method="post" id="specialistForm" class="modern-form">
       {% csrf_token %}
       
       {% if form.non_field_errors %}
-      <div class="alert alert-danger">
+      <div class="alert alert-danger" style="background:#fee2e2; border:1px solid #f87171; color:#991b1b; padding:1rem; border-radius:6px; margin-bottom:1.5rem;">
         {% for err in form.non_field_errors %}
-          <p>{{ err }}</p>
+          <p style="margin:0;">{{ err }}</p>
         {% endfor %}
       </div>
       {% endif %}
 
-      <div class="form-grid" x-data="regionComunaData()">
-        {% for field in form %}
-          {% if field.name == 'city' %}
-            <div class="form-group">
-              <label for="region_select" class="form-label">Región</label>
-              <select id="region_select" x-model="selectedRegion" @change="updateComunas" class="form-control" required>
-                <option value="">Seleccione Región...</option>
-                <template x-for="(comunas, region) in regionsData" :key="region">
-                  <option :value="region" x-text="region" :selected="region === selectedRegion"></option>
-                </template>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="comuna_select" class="form-label">Comuna / Ciudad</label>
-              <select id="comuna_select" x-model="selectedComuna" @change="updateCity" class="form-control" required>
-                <option value="">Seleccione Comuna...</option>
-                <template x-for="comuna in availableComunas" :key="comuna">
-                  <option :value="comuna" x-text="comuna" :selected="comuna === selectedComuna"></option>
-                </template>
-              </select>
-            </div>
-            <!-- Hidden original field to be submitted -->
-            <input type="hidden" name="city" id="id_city" x-model="finalCity" />
-          {% else %}
-            <div class="form-group {% if field.name == 'summary' or field.name == 'address' %}full-width{% endif %}">
-              <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
-              {{ field }}
-              {% if field.help_text %}
-                <small class="form-help">{{ field.help_text }}</small>
-              {% endif %}
-              {% if field.errors %}
-                <div class="form-error">
-                  {% for err in field.errors %}
-                    <span>{{ err }}</span>
-                  {% endfor %}
-                </div>
-              {% endif %}
-            </div>
-          {% endif %}
-        {% endfor %}
+      <!-- Hidden inputs for JSON payloads -->
+      {{ form.audited_evidence_json }}
+      {{ form.technical_skills_matrix_json }}
+
+      <!-- SECCIÓN 1: IDENTIFICACIÓN Y CONTACTO -->
+      <div style="border-bottom: 2px solid #f1f5f9; padding-bottom: 1.5rem; margin-bottom: 2rem;">
+        <h3 style="font-size: 1.1rem; color: var(--efintel-petroleum); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="user" style="width: 20px; height: 20px; color: var(--efintel-blue);"></i> 1. Identificación y Contacto
+        </h3>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.25rem;">
+          <div class="form-group">
+            <label for="{{ form.rut.id_for_label }}" class="form-label">RUT Especialista *</label>
+            {{ form.rut }}
+            {% if form.rut.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.rut.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.first_name.id_for_label }}" class="form-label">Nombres *</label>
+            {{ form.first_name }}
+            {% if form.first_name.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.first_name.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.last_name.id_for_label }}" class="form-label">Apellidos *</label>
+            {{ form.last_name }}
+            {% if form.last_name.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.last_name.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.25rem; margin-top: 1.25rem;">
+          <div class="form-group">
+            <label for="{{ form.email.id_for_label }}" class="form-label">Correo Electrónico *</label>
+            {{ form.email }}
+            {% if form.email.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.email.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.phone.id_for_label }}" class="form-label">Teléfono / WhatsApp</label>
+            {{ form.phone }}
+            {% if form.phone.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.phone.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        <!-- Cascada Región y Comuna -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem;">
+          <div class="form-group">
+            <label for="id_region" class="form-label">Región *</label>
+            {{ form.region }}
+            {% if form.region.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.region.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="comuna_select" class="form-label">Comuna / Ciudad *</label>
+            <select id="comuna_select" class="form-control">
+              <option value="">-- Seleccione Región Primero --</option>
+            </select>
+            <input type="hidden" name="city" id="id_city" value="{{ form.city.value|default:'' }}">
+            {% if form.city.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.city.errors }}</div>{% endif %}
+          </div>
+        </div>
       </div>
 
-{{ regions_json|json_script:'regions-data' }}
-<script>
-function regionComunaData() {
-  const data = JSON.parse(document.getElementById('regions-data').textContent);
-  const initialCity = "{{ form.city.value|default:'' }}";
-  
-  let initReg = "";
-  let initCom = "";
-  
-  if (initialCity) {
-      // Find which region has this comuna
-      for (const [reg, coms] of Object.entries(data)) {
-          if (coms.includes(initialCity)) {
-              initReg = reg;
-              initCom = initialCity;
-              break;
-          }
-      }
-      if (!initReg) {
-          // If not found in communes, might just be free text or old data.
-          initCom = initialCity;
-      }
-  }
+      <!-- SECCIÓN 2: JERARQUÍA COMPLETA DE ESPECIALIDADES (9 PARTIDAS) -->
+      <div style="border-bottom: 2px solid #f1f5f9; padding-bottom: 1.5rem; margin-bottom: 2rem;">
+        <h3 style="font-size: 1.1rem; color: var(--efintel-petroleum); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="layers" style="width: 20px; height: 20px; color: var(--efintel-blue);"></i> 2. Categorización Técnica (Jerarquía Oficial de 9 Partidas)
+        </h3>
 
-  return {
-    regionsData: data,
-    selectedRegion: initReg,
-    selectedComuna: initCom,
-    availableComunas: initReg ? data[initReg] : [],
-    finalCity: initialCity,
-    
-    updateComunas() {
-      this.availableComunas = this.selectedRegion ? this.regionsData[this.selectedRegion] : [];
-      this.selectedComuna = "";
-      this.finalCity = "";
-    },
-    
-    updateCity() {
-      this.finalCity = this.selectedComuna;
-    }
-  }
-}
-</script>
+        <div style="display: grid; grid-template-columns: 1fr; gap: 1.25rem;">
+          <div class="form-group">
+            <label for="id_category_code" class="form-label">Partida / Categoría Principal (1 a 9) *</label>
+            {{ form.category_code }}
+            {% if form.category_code.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.category_code.errors }}</div>{% endif %}
+          </div>
+        </div>
 
-      <div class="form-actions">
-        <a href="{% url 'talent:candidate_list' %}" class="btn-secondary">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem;">
+          <div class="form-group">
+            <label for="subcategory_select" class="form-label">Subcategoría Técnica *</label>
+            <select id="subcategory_select" class="form-control">
+              <option value="">-- Seleccione Partida Primero --</option>
+            </select>
+            <input type="hidden" name="subcategory_title" id="id_subcategory_title" value="{{ form.subcategory_title.value|default:'' }}">
+            {% if form.subcategory_title.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.subcategory_title.errors }}</div>{% endif %}
+          </div>
+
+          <div class="form-group">
+            <label for="specialty_select" class="form-label">Especialidad Técnica Específica *</label>
+            <select id="specialty_select" class="form-control">
+              <option value="">-- Seleccione Subcategoría Primero --</option>
+            </select>
+            <input type="hidden" name="specialty_title" id="id_specialty_title" value="{{ form.specialty_title.value|default:'' }}">
+            {% if form.specialty_title.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.specialty_title.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem;">
+          <div class="form-group">
+            <label for="{{ form.seniority.id_for_label }}" class="form-label">Nivel de Seniority *</label>
+            {{ form.seniority }}
+            {% if form.seniority.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.seniority.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.trl_level.id_for_label }}" class="form-label">Nivel de Madurez Tecnológica Dominado (TRL 1-9) *</label>
+            {{ form.trl_level }}
+            {% if form.trl_level.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.trl_level.errors }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 3: PORTAFOLIO Y ENLACES -->
+      <div style="border-bottom: 2px solid #f1f5f9; padding-bottom: 1.5rem; margin-bottom: 2rem;">
+        <h3 style="font-size: 1.1rem; color: var(--efintel-petroleum); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="globe" style="width: 20px; height: 20px; color: var(--efintel-blue);"></i> 3. Enlaces y Portafolio
+        </h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
+          <div class="form-group">
+            <label for="{{ form.portfolio_url.id_for_label }}" class="form-label">URL Portafolio / Web Personal</label>
+            {{ form.portfolio_url }}
+            {% if form.portfolio_url.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.portfolio_url.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.github_url.id_for_label }}" class="form-label">URL GitHub / Repositorio</label>
+            {{ form.github_url }}
+            {% if form.github_url.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.github_url.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.linkedin_url.id_for_label }}" class="form-label">URL Perfil LinkedIn</label>
+            {{ form.linkedin_url }}
+            {% if form.linkedin_url.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.linkedin_url.errors }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 4: CONDICIONES Y DISPONIBILIDAD -->
+      <div style="border-bottom: 2px solid #f1f5f9; padding-bottom: 1.5rem; margin-bottom: 2rem;">
+        <h3 style="font-size: 1.1rem; color: var(--efintel-petroleum); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="clock" style="width: 20px; height: 20px; color: var(--efintel-blue);"></i> 4. Condiciones de Contratación y Estado
+        </h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.25rem;">
+          <div class="form-group">
+            <label for="{{ form.monthly_salary_target_clp.id_for_label }}" class="form-label">Pretensión de Renta Mensual (CLP)</label>
+            {{ form.monthly_salary_target_clp }}
+            <small style="color:#64748b; font-size:0.75rem;">Opcional. Valor líquido esperado mensual.</small>
+            {% if form.monthly_salary_target_clp.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.monthly_salary_target_clp.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.availability.id_for_label }}" class="form-label">Disponibilidad *</label>
+            {{ form.availability }}
+            {% if form.availability.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.availability.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.status.id_for_label }}" class="form-label">Estado en Cartera *</label>
+            {{ form.status }}
+            {% if form.status.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.status.errors }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 5: EVIDENCIA TÉCNICA AUDITADA -->
+      <div style="border-bottom: 2px solid #f1f5f9; padding-bottom: 1.5rem; margin-bottom: 2rem; background: #f8fafc; padding: 1.5rem; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <h3 style="font-size: 1.1rem; color: var(--efintel-petroleum); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="shield-check" style="width: 20px; height: 20px; color: var(--efintel-blue);"></i> 5. Evidencia Técnica Auditada
+        </h3>
+        <p style="color: #64748b; font-size: 0.85rem; margin-bottom: 1.25rem;">
+          Marque los criterios comprobables que posee el especialista. Al activar cada casilla se desplegará el campo para ingresar el enlace verificable.
+        </p>
+
+        <div id="evidence-container" style="display: flex; flex-direction: column; gap: 1rem;">
+          <!-- Criterio 1 -->
+          <div class="evidence-item" style="background: white; padding: 1rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <label style="display: flex; align-items: center; gap: 0.75rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; color: #1e293b;">
+              <input type="checkbox" id="ev_check_repos" onchange="toggleEvidence('repos')" style="width: 18px; height: 18px; cursor: pointer;">
+              Repositorios de Código Fuente (GitHub / GitLab) o Planos
+            </label>
+            <div id="ev_box_repos" style="display: none; margin-top: 0.75rem; padding-left: 2rem;">
+              <input type="url" id="ev_link_repos" placeholder="https://github.com/... o enlace a planos/repositorio" class="form-control" style="font-size: 0.85rem;">
+            </div>
+          </div>
+
+          <!-- Criterio 2 -->
+          <div class="evidence-item" style="background: white; padding: 1rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <label style="display: flex; align-items: center; gap: 0.75rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; color: #1e293b;">
+              <input type="checkbox" id="ev_check_prototypes" onchange="toggleEvidence('prototypes')" style="width: 18px; height: 18px; cursor: pointer;">
+              Prototipos Funcionales / Demostración Técnica en Vivo
+            </label>
+            <div id="ev_box_prototypes" style="display: none; margin-top: 0.75rem; padding-left: 2rem;">
+              <input type="url" id="ev_link_prototypes" placeholder="https://... enlace al video, demo web o documentación del prototipo" class="form-control" style="font-size: 0.85rem;">
+            </div>
+          </div>
+
+          <!-- Criterio 3 -->
+          <div class="evidence-item" style="background: white; padding: 1rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <label style="display: flex; align-items: center; gap: 0.75rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; color: #1e293b;">
+              <input type="checkbox" id="ev_check_certs" onchange="toggleEvidence('certs')" style="width: 18px; height: 18px; cursor: pointer;">
+              Certificaciones Técnicas Oficiales Comprobables con ID
+            </label>
+            <div id="ev_box_certs" style="display: none; margin-top: 0.75rem; padding-left: 2rem;">
+              <input type="url" id="ev_link_certs" placeholder="https://credly.com/... o enlace de validación de certificación oficial" class="form-control" style="font-size: 0.85rem;">
+            </div>
+          </div>
+
+          <!-- Criterio 4 -->
+          <div class="evidence-item" style="background: white; padding: 1rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <label style="display: flex; align-items: center; gap: 0.75rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; color: #1e293b;">
+              <input type="checkbox" id="ev_check_papers" onchange="toggleEvidence('papers')" style="width: 18px; height: 18px; cursor: pointer;">
+              Publicaciones Científicas, Papers o Registros de Patentes/Software
+            </label>
+            <div id="ev_box_papers" style="display: none; margin-top: 0.75rem; padding-left: 2rem;">
+              <input type="url" id="ev_link_papers" placeholder="https://doi.org/... o registro INAPI/patente" class="form-control" style="font-size: 0.85rem;">
+            </div>
+          </div>
+
+          <!-- Criterio 5 -->
+          <div class="evidence-item" style="background: white; padding: 1rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <label style="display: flex; align-items: center; gap: 0.75rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; color: #1e293b;">
+              <input type="checkbox" id="ev_check_kpis" onchange="toggleEvidence('kpis')" style="width: 18px; height: 18px; cursor: pointer;">
+              Métricas Cuantitativas de Impacto en Proyectos Previos (KPIs)
+            </label>
+            <div id="ev_box_kpis" style="display: none; margin-top: 0.75rem; padding-left: 2rem;">
+              <input type="url" id="ev_link_kpis" placeholder="https://... enlace al reporte o evidencias de métricas/KPIs" class="form-control" style="font-size: 0.85rem;">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 6: TABLA SEMI-AUTOMÁTICA "DOMINIO TÉCNICO" -->
+      <div style="border-bottom: 2px solid #f1f5f9; padding-bottom: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div>
+            <h3 style="font-size: 1.1rem; color: var(--efintel-petroleum); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+              <i data-lucide="cpu" style="width: 20px; height: 20px; color: var(--efintel-blue);"></i> 6. Matriz de Evaluación: Dominio Técnico
+            </h3>
+            <p style="color: #64748b; font-size: 0.85rem; margin: 0.25rem 0 0 0;">
+              Declare las herramientas centrales dominadas, nivel técnico, años de experiencia y tipo de requisito normativo.
+            </p>
+          </div>
+          <button type="button" onclick="addMatrixRow()" class="btn-primary" style="font-size: 0.85rem; padding: 0.4rem 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+            <i data-lucide="plus" style="width: 16px; height: 16px;"></i> Añadir Herramienta
+          </button>
+        </div>
+
+        <div style="overflow-x: auto; background: white; border-radius: 6px; border: 1px solid #e2e8f0;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;" id="matrix-table">
+            <thead>
+              <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; color: #334155; text-align: left;">
+                <th style="padding: 0.75rem 1rem; min-width: 180px;">Herramienta Central</th>
+                <th style="padding: 0.75rem 1rem; width: 110px;">Nivel (1-5)</th>
+                <th style="padding: 0.75rem 1rem; width: 140px;">Años Experiencia</th>
+                <th style="padding: 0.75rem 1rem; min-width: 260px;">Tipo de Requisito</th>
+                <th style="padding: 0.75rem 1rem; width: 60px; text-align: center;">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="matrix-tbody">
+              <!-- Filas dinámicas generadas por JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 7: RESUMEN DE COMPETENCIAS -->
+      <div style="margin-bottom: 2rem;">
+        <h3 style="font-size: 1.1rem; color: var(--efintel-petroleum); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="file-text" style="width: 20px; height: 20px; color: var(--efintel-blue);"></i> 7. Resumen de Experiencia y Competencias
+        </h3>
+        <div class="form-group">
+          {{ form.summary }}
+          {% if form.summary.errors %}<div class="form-error" style="color:#ef4444; font-size:0.75rem; margin-top:4px;">{{ form.summary.errors }}</div>{% endif %}
+        </div>
+      </div>
+
+      <!-- BOTONES DE ACCIÓN -->
+      <div class="form-actions" style="display: flex; justify-content: flex-end; gap: 1rem; border-top: 1px solid #e2e8f0; padding-top: 1.5rem;">
+        <a href="{% url 'talent:candidate_list' %}" class="btn-secondary" style="text-decoration:none;">
           Cancelar
         </a>
-        <button type="submit" class="btn-primary">
-          <i data-lucide="save"></i> Guardar Especialista
+        <button type="submit" class="btn-primary" style="display: inline-flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="save" style="width: 16px; height: 16px;"></i> Guardar Especialista
         </button>
       </div>
     </form>
   </div>
 </section>
+
+<!-- Scripts con datos del servidor serializados limpiamente -->
+{{ regions_communes|json_script:'regions-communes-data' }}
+{{ taxonomy_data|json_script:'specialty-taxonomy-data' }}
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Cargar Datos del Servidor
+    const regionsCommunes = JSON.parse(document.getElementById('regions-communes-data')?.textContent || '{}');
+    const taxonomyData = JSON.parse(document.getElementById('specialty-taxonomy-data')?.textContent || '{}');
+
+    // Referencias DOM Región & Comuna
+    const regionSelect = document.getElementById('id_region');
+    const comunaSelect = document.getElementById('comuna_select');
+    const cityInput = document.getElementById('id_city');
+
+    const initialRegion = "{{ form.region.value|default:'' }}";
+    const initialCity = "{{ form.city.value|default:'' }}";
+
+    function populateComunas(regionName, selectedComuna = '') {
+        comunaSelect.innerHTML = '<option value="">-- Seleccione Comuna --</option>';
+        const comunas = regionsCommunes[regionName] || [];
+        comunas.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            if (c === selectedComuna) {
+                opt.selected = true;
+            }
+            comunaSelect.appendChild(opt);
+        });
+        if (selectedComuna && !comunas.includes(selectedComuna)) {
+            // Opción personalizada o histórica
+            const opt = document.createElement('option');
+            opt.value = selectedComuna;
+            opt.textContent = selectedComuna;
+            opt.selected = true;
+            comunaSelect.appendChild(opt);
+        }
+    }
+
+    if (regionSelect) {
+        regionSelect.addEventListener('change', () => {
+            const reg = regionSelect.value;
+            populateComunas(reg);
+            cityInput.value = comunaSelect.value;
+        });
+    }
+
+    if (comunaSelect) {
+        comunaSelect.addEventListener('change', () => {
+            cityInput.value = comunaSelect.value;
+        });
+    }
+
+    // Inicializar Región y Comuna si ya existen
+    if (initialRegion) {
+        regionSelect.value = initialRegion;
+        populateComunas(initialRegion, initialCity);
+    } else if (initialCity) {
+        // Tratar de inferir la región buscando en el diccionario de comunas
+        for (const [reg, coms] of Object.entries(regionsCommunes)) {
+            if (coms.includes(initialCity)) {
+                regionSelect.value = reg;
+                populateComunas(reg, initialCity);
+                break;
+            }
+        }
+    }
+
+    // 2. Cascada Taxonomía Oficial (Partida -> Subcategoría -> Especialidad)
+    const categorySelect = document.getElementById('id_category_code');
+    const subcategorySelect = document.getElementById('subcategory_select');
+    const subcategoryInput = document.getElementById('id_subcategory_title');
+    const specialtySelect = document.getElementById('specialty_select');
+    const specialtyInput = document.getElementById('id_specialty_title');
+
+    const initialCategory = "{{ form.category_code.value|default:'' }}";
+    const initialSubcategory = "{{ form.subcategory_title.value|default:''|escapejs }}";
+    const initialSpecialty = "{{ form.specialty_title.value|default:''|escapejs }}";
+
+    function populateSubcategories(catCode, selectedSub = '') {
+        subcategorySelect.innerHTML = '<option value="">-- Seleccione Subcategoría --</option>';
+        specialtySelect.innerHTML = '<option value="">-- Seleccione Subcategoría Primero --</option>';
+        
+        const catData = taxonomyData[catCode];
+        if (catData && catData.subcategories) {
+            Object.keys(catData.subcategories).forEach(sub => {
+                const opt = document.createElement('option');
+                opt.value = sub;
+                opt.textContent = sub;
+                if (sub === selectedSub) opt.selected = true;
+                subcategorySelect.appendChild(opt);
+            });
+        }
+        if (selectedSub && (!catData || !catData.subcategories || !catData.subcategories[selectedSub])) {
+            const opt = document.createElement('option');
+            opt.value = selectedSub;
+            opt.textContent = selectedSub;
+            opt.selected = true;
+            subcategorySelect.appendChild(opt);
+        }
+    }
+
+    function populateSpecialties(catCode, subName, selectedSpec = '') {
+        specialtySelect.innerHTML = '<option value="">-- Seleccione Especialidad --</option>';
+        const catData = taxonomyData[catCode];
+        const specialties = (catData && catData.subcategories && catData.subcategories[subName]) ? catData.subcategories[subName] : [];
+        specialties.forEach(spec => {
+            const opt = document.createElement('option');
+            opt.value = spec;
+            opt.textContent = spec;
+            if (spec === selectedSpec) opt.selected = true;
+            specialtySelect.appendChild(opt);
+        });
+        if (selectedSpec && !specialties.includes(selectedSpec)) {
+            const opt = document.createElement('option');
+            opt.value = selectedSpec;
+            opt.textContent = selectedSpec;
+            opt.selected = true;
+            specialtySelect.appendChild(opt);
+        }
+    }
+
+    if (categorySelect) {
+        categorySelect.addEventListener('change', () => {
+            const catCode = categorySelect.value;
+            populateSubcategories(catCode);
+            subcategoryInput.value = '';
+            specialtyInput.value = '';
+        });
+    }
+
+    if (subcategorySelect) {
+        subcategorySelect.addEventListener('change', () => {
+            const catCode = categorySelect.value;
+            const sub = subcategorySelect.value;
+            subcategoryInput.value = sub;
+            populateSpecialties(catCode, sub);
+            specialtyInput.value = '';
+        });
+    }
+
+    if (specialtySelect) {
+        specialtySelect.addEventListener('change', () => {
+            specialtyInput.value = specialtySelect.value;
+        });
+    }
+
+    // Inicializar Taxonomía si existen valores previos
+    if (initialCategory) {
+        populateSubcategories(initialCategory, initialSubcategory);
+        if (initialSubcategory) {
+            populateSpecialties(initialCategory, initialSubcategory, initialSpecialty);
+        }
+    }
+
+    // 3. Evidencias Técnicas Auditadas (Checkboxes y Carga Inicial)
+    window.toggleEvidence = function(key) {
+        const chk = document.getElementById(`ev_check_${key}`);
+        const box = document.getElementById(`ev_box_${key}`);
+        const inp = document.getElementById(`ev_link_${key}`);
+        if (chk && box) {
+            if (chk.checked) {
+                box.style.display = 'block';
+                inp.focus();
+            } else {
+                box.style.display = 'none';
+            }
+        }
+    };
+
+    const initialEvidenceRaw = document.getElementById('id_audited_evidence_json')?.value;
+    if (initialEvidenceRaw) {
+        try {
+            const evObj = JSON.parse(initialEvidenceRaw);
+            ['repos', 'prototypes', 'certs', 'papers', 'kpis'].forEach(k => {
+                if (evObj[k] && evObj[k].checked) {
+                    const chk = document.getElementById(`ev_check_${k}`);
+                    const inp = document.getElementById(`ev_link_${k}`);
+                    if (chk) {
+                        chk.checked = true;
+                        window.toggleEvidence(k);
+                    }
+                    if (inp && evObj[k].link) {
+                        inp.value = evObj[k].link;
+                    }
+                }
+            });
+        } catch (e) {
+            console.error("Error parsing initial evidence", e);
+        }
+    }
+
+    // 4. Tabla "Dominio Técnico"
+    const reqTypes = [
+        "Excluyentes (Knockout): Requisitos indispensables normativos/técnicos. Incumplimiento = Descarte.",
+        "Compensables: Brechas formales suplidas con proyectos y portafolio de complejidad equivalente.",
+        "Deseables: Certificaciones de vanguardia o idiomas que otorgan puntaje adicional diferenciador."
+    ];
+
+    window.addMatrixRow = function(tool = '', level = '3', years = '3', reqType = reqTypes[0]) {
+        const tbody = document.getElementById('matrix-tbody');
+        const tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid #f1f5f9';
+
+        // Opciones Años
+        let yearsOptions = '';
+        for (let i = 1; i <= 25; i++) {
+            const yrLabel = `${i} año${i > 1 ? 's' : ''}`;
+            const yrVal = `${i}`;
+            yearsOptions += `<option value="${yrVal}" ${String(years) === yrVal ? 'selected' : ''}>${yrLabel}</option>`;
+        }
+        yearsOptions += `<option value="+25" ${String(years) === '+25' ? 'selected' : ''}>+ de 25 años</option>`;
+
+        // Opciones Tipo Requisito
+        let reqOptions = '';
+        reqTypes.forEach(rt => {
+            reqOptions += `<option value="${rt}" ${reqType === rt ? 'selected' : ''}>${rt}</option>`;
+        });
+
+        tr.innerHTML = `
+            <td style="padding: 0.6rem 0.75rem;">
+                <input type="text" class="form-control matrix-tool" value="${tool}" placeholder="Ej: Python, TIA Portal, Revit..." style="font-size: 0.85rem; width: 100%;">
+            </td>
+            <td style="padding: 0.6rem 0.75rem;">
+                <select class="form-control matrix-level" style="font-size: 0.85rem; width: 100%;">
+                    <option value="1" ${String(level) === '1' ? 'selected' : ''}>1 (Básico)</option>
+                    <option value="2" ${String(level) === '2' ? 'selected' : ''}>2 (Medio)</option>
+                    <option value="3" ${String(level) === '3' ? 'selected' : ''}>3 (Avanzado)</option>
+                    <option value="4" ${String(level) === '4' ? 'selected' : ''}>4 (Experto)</option>
+                    <option value="5" ${String(level) === '5' ? 'selected' : ''}>5 (Referente / Lead)</option>
+                </select>
+            </td>
+            <td style="padding: 0.6rem 0.75rem;">
+                <select class="form-control matrix-years" style="font-size: 0.85rem; width: 100%;">
+                    ${yearsOptions}
+                </select>
+            </td>
+            <td style="padding: 0.6rem 0.75rem;">
+                <select class="form-control matrix-req" style="font-size: 0.85rem; width: 100%;">
+                    ${reqOptions}
+                </select>
+            </td>
+            <td style="padding: 0.6rem 0.75rem; text-align: center;">
+                <button type="button" onclick="this.closest('tr').remove()" class="btn-danger" style="padding: 0.35rem 0.6rem; border-radius: 4px; border:none; background:#fee2e2; color:#b91c1c; cursor:pointer;" title="Eliminar fila">
+                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+    };
+
+    // Cargar Matriz Inicial si existe
+    const initialMatrixRaw = document.getElementById('id_technical_skills_matrix_json')?.value;
+    if (initialMatrixRaw) {
+        try {
+            const matrixList = JSON.parse(initialMatrixRaw);
+            if (Array.isArray(matrixList) && matrixList.length > 0) {
+                matrixList.forEach(item => {
+                    addMatrixRow(item.tool || '', item.level || '3', item.years || '3', item.requirement_type || reqTypes[0]);
+                });
+            } else {
+                // Fila por defecto si es nuevo
+                addMatrixRow();
+            }
+        } catch (e) {
+            addMatrixRow();
+        }
+    } else {
+        // Al menos 1 fila vacía para invitar a completar
+        addMatrixRow();
+    }
+
+    // 5. Interceptar Submit para Serializar JSON y Validar
+    const formEl = document.getElementById('specialistForm');
+    formEl.addEventListener('submit', (e) => {
+        // Asegurar que city tome el valor de comuna_select si fue seleccionado
+        if (comunaSelect && comunaSelect.value) {
+            cityInput.value = comunaSelect.value;
+        }
+        if (subcategorySelect && subcategorySelect.value) {
+            subcategoryInput.value = subcategorySelect.value;
+        }
+        if (specialtySelect && specialtySelect.value) {
+            specialtyInput.value = specialtySelect.value;
+        }
+
+        // Serializar Evidencias
+        const evData = {};
+        ['repos', 'prototypes', 'certs', 'papers', 'kpis'].forEach(k => {
+            const chk = document.getElementById(`ev_check_${k}`);
+            const inp = document.getElementById(`ev_link_${k}`);
+            if (chk && chk.checked) {
+                evData[k] = {
+                    checked: true,
+                    link: inp ? inp.value.trim() : ''
+                };
+            }
+        });
+        const evJsonInput = document.getElementById('id_audited_evidence_json');
+        if (evJsonInput) {
+            evJsonInput.value = JSON.stringify(evData);
+        }
+
+        // Serializar Matriz Dominio Técnico
+        const matrixData = [];
+        const rows = document.querySelectorAll('#matrix-tbody tr');
+        rows.forEach(r => {
+            const tool = r.querySelector('.matrix-tool')?.value?.trim();
+            const level = r.querySelector('.matrix-level')?.value;
+            const years = r.querySelector('.matrix-years')?.value;
+            const req = r.querySelector('.matrix-req')?.value;
+            if (tool) {
+                matrixData.push({
+                    tool: tool,
+                    level: parseInt(level) || 1,
+                    years: years,
+                    requirement_type: req
+                });
+            }
+        });
+        const matrixJsonInput = document.getElementById('id_technical_skills_matrix_json');
+        if (matrixJsonInput) {
+            matrixJsonInput.value = JSON.stringify(matrixData);
+        }
+    });
+
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+});
+</script>
 {% endblock %}

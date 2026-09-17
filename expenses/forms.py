@@ -108,6 +108,13 @@ class ExpenseForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'placeholder': 'Ej: IMPORTADORA SPA', 'id': 'id_new_vendor_name'})
     )
 
+    new_vendor_provider_type = forms.ChoiceField(
+        choices=[('', '--- Seleccione Tipo ---')] + Vendor.PROVIDER_TYPE_CHOICES,
+        label="Tipo de Proveedor",
+        required=False,
+        widget=forms.Select(attrs={'id': 'id_new_vendor_provider_type', 'class': 'form-control'})
+    )
+
     # Conditional Vehicle Log Fields
     v_license_plate = forms.CharField(label="Patente Vehículo", required=False, widget=forms.TextInput(attrs={'placeholder': 'Ej: ABCD-12'}))
     v_driver_name = forms.CharField(label="Nombre Conductor / Responsable", required=False, widget=forms.TextInput(attrs={'placeholder': 'Ej: Juan Pérez'}))
@@ -279,11 +286,15 @@ class ExpenseForm(forms.ModelForm):
         instance = super().save(commit=False)
         new_name = self.cleaned_data.get('new_vendor_name')
         new_rut = self.cleaned_data.get('new_vendor_rut')
+        new_provider_type = self.cleaned_data.get('new_vendor_provider_type') or 'BIENES'
         if new_name and new_rut:
-            vendor, _ = Vendor.objects.get_or_create(
+            vendor, created = Vendor.objects.get_or_create(
                 rut=new_rut.strip(),
-                defaults={'name': new_name.strip()}
+                defaults={'name': new_name.strip(), 'provider_type': new_provider_type}
             )
+            if not created and vendor.provider_type != new_provider_type and new_provider_type:
+                vendor.provider_type = new_provider_type
+                vendor.save(update_fields=['provider_type'])
             instance.vendor = vendor
         if commit:
             instance.save()

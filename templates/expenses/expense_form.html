@@ -118,6 +118,12 @@
                     <small style="color: #166534; opacity: 0.7; font-size: 0.7rem; margin-top: 0.25rem;">Nombre legal del proveedor</small>
                     {% if form.new_vendor_name.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.new_vendor_name.errors }}</div>{% endif %}
                 </div>
+                <div class="form-group" style="display:flex; flex-direction:column;">
+                    <label for="id_new_vendor_provider_type" style="font-weight: 600; font-size: 0.85rem; color: #166534; margin-bottom: 0.35rem;">Tipo de Proveedor</label>
+                    {{ form.new_vendor_provider_type }}
+                    <small style="color: #166534; opacity: 0.7; font-size: 0.7rem; margin-top: 0.25rem;">Bienes o Servicios</small>
+                    {% if form.new_vendor_provider_type.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.new_vendor_provider_type.errors }}</div>{% endif %}
+                </div>
             </div>
 
             <div class="form-group" style="margin-bottom: 1.5rem;">

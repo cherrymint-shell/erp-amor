@@ -1,26 +1,58 @@
 from django import forms
-from .models import SpecialistCandidate, EvaluationRubric7D
+from .models import SpecialistCandidate, EvaluationRubric7D, SpecialistCategoryEnum, AvailabilityEnum
+from expenses.chile_regions import REGION_CHOICES, COMMUNE_CHOICES
+import json
 from decimal import Decimal
 
 class SpecialistCandidateForm(forms.ModelForm):
-    hourly_rate_clp = forms.DecimalField(
-        label="Tarifa por Hora (CLP)",
+    region = forms.ChoiceField(
+        choices=[('', '--- Seleccione Región ---')] + REGION_CHOICES,
+        label="Región",
         required=False,
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '1000'})
+        widget=forms.Select(attrs={'class': 'form-control', 'id': 'id_region'})
+    )
+    city = forms.CharField(
+        label="Comuna / Ciudad",
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_city', 'placeholder': 'Ej: Santiago, Las Condes...'})
+    )
+    category_code = forms.ChoiceField(
+        choices=[('', '--- Seleccione Partida Principal (1 a 9) ---')] + SpecialistCategoryEnum.choices,
+        label="Partida / Categoría Principal (1 a 9)",
+        required=True,
+        widget=forms.Select(attrs={'class': 'form-control', 'id': 'id_category_code'})
+    )
+    subcategory_title = forms.CharField(
+        label="Subcategoría Técnica",
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_subcategory_title', 'placeholder': 'Seleccione o escriba la subcategoría'})
+    )
+    specialty_title = forms.CharField(
+        label="Especialidad Técnica Específica",
+        required=True,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_specialty_title', 'placeholder': 'Seleccione o escriba la especialidad técnica'})
     )
     monthly_salary_target_clp = forms.DecimalField(
         label="Pretensión de Renta Mensual (CLP)",
         required=False,
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '10000'})
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '10000', 'placeholder': 'Ej: 1200000'})
+    )
+    audited_evidence_json = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(attrs={'id': 'id_audited_evidence_json'})
+    )
+    technical_skills_matrix_json = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(attrs={'id': 'id_technical_skills_matrix_json'})
     )
 
     class Meta:
         model = SpecialistCandidate
         fields = [
-            'rut', 'first_name', 'last_name', 'email', 'phone', 'city',
-            'category_code', 'specialty_title', 'seniority', 'trl_level',
+            'rut', 'first_name', 'last_name', 'email', 'phone', 'region', 'city',
+            'category_code', 'subcategory_title', 'specialty_title', 'seniority', 'trl_level',
             'portfolio_url', 'github_url', 'linkedin_url',
-            'hourly_rate_clp', 'monthly_salary_target_clp', 'availability',
+            'monthly_salary_target_clp', 'availability',
             'status', 'summary'
         ]
         widgets = {
@@ -29,9 +61,6 @@ class SpecialistCandidateForm(forms.ModelForm):
             'last_name': forms.TextInput(attrs={'class': 'form-control', 'required': True}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'required': True}),
             'phone': forms.TextInput(attrs={'class': 'form-control', 'pattern': r'^\+?[0-9]{8,15}$', 'title': 'Número de teléfono válido (ej: +56912345678)'}),
-            'city': forms.HiddenInput(),
-            'category_code': forms.Select(attrs={'class': 'form-control', 'required': True}),
-            'specialty_title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Ingeniero en Control & Gemelos Digitales', 'required': True}),
             'seniority': forms.Select(attrs={'class': 'form-control', 'required': True}),
             'trl_level': forms.Select(attrs={'class': 'form-control', 'required': True}),
             'portfolio_url': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://...'}),
@@ -41,6 +70,32 @@ class SpecialistCandidateForm(forms.ModelForm):
             'status': forms.Select(attrs={'class': 'form-control', 'required': True}),
             'summary': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Perfil técnico, certificaciones y experiencia en proyectos I+D+i...'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            if self.instance.audited_evidence:
+                self.fields['audited_evidence_json'].initial = json.dumps(self.instance.audited_evidence)
+            if self.instance.technical_skills_matrix:
+                self.fields['technical_skills_matrix_json'].initial = json.dumps(self.instance.technical_skills_matrix)
+
+    def save(self, commit=True):
+        candidate = super().save(commit=False)
+        ev_raw = self.cleaned_data.get('audited_evidence_json')
+        if ev_raw:
+            try:
+                candidate.audited_evidence = json.loads(ev_raw)
+            except Exception:
+                pass
+        matrix_raw = self.cleaned_data.get('technical_skills_matrix_json')
+        if matrix_raw:
+            try:
+                candidate.technical_skills_matrix = json.loads(matrix_raw)
+            except Exception:
+                pass
+        if commit:
+            candidate.save()
+        return candidate
 
 
 class EvaluationRubric7DForm(forms.ModelForm):

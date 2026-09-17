@@ -174,7 +174,7 @@ class SIIService:
             
         elif tax_type in ('HONORARIOS_13_75', 'HONORARIOS'):
             # 1. Try External API (passing 2026 as default year for 15.25% retention)
-            api_res = cls._call_api("/api/honorarios/retencion", {"monto_bruto": net_float, "anio": 2026})
+            api_res = cls._call_api("/api/honorarios/liquido", {"monto_liquido": net_float, "anio": 2026})
             if api_res:
                 tasa_porcentaje = (Decimal(str(api_res.get('tasa_retencion', 0.1525))) * Decimal('100.0')).quantize(Decimal('0.1'))
                 return {

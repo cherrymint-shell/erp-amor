@@ -7,6 +7,11 @@ python manage.py migrate --noinput
 echo "[entrypoint] Collecting static files..."
 python manage.py collectstatic --noinput
 
+if [ $# -gt 0 ]; then
+    echo "[entrypoint] Executing custom command: $@"
+    exec "$@"
+fi
+
 echo "[entrypoint] Starting Gunicorn with Uvicorn workers..."
 exec gunicorn config.asgi:application \
     -k uvicorn.workers.UvicornWorker \

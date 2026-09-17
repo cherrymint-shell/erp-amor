@@ -143,8 +143,10 @@ class ExpenseListView(LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['projects'] = Project.objects.all()
-        context['categories'] = Category.objects.all()
+        # Solo mostrar centros de costo (sin portafolios padres)
+        context['projects'] = Project.objects.filter(parent__parent__isnull=False)
+        # Solo mostrar categorías hijas
+        context['categories'] = Category.objects.filter(children__isnull=True)
         context['selected_project'] = self.request.GET.get('project')
         context['selected_category'] = self.request.GET.get('category')
         return context
