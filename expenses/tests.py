@@ -52,9 +52,14 @@ class ERPRequirementsTestCase(TestCase):
 
     def test_req_2_exact_project_count(self):
         """Test Requerimiento 2: Exact project count by status."""
-        Project.objects.create(code='PROY-P1', name='Pausado', status=ProjectStatusEnum.PAUSADA)
-        Project.objects.create(code='PROY-T1', name='Terminado', status=ProjectStatusEnum.TERMINADO)
-        Project.objects.create(code='PROY-D1', name='Borrador', status=ProjectStatusEnum.BORRADOR)
+        portfolio = Project.objects.create(code='PORT-01', name='Portafolio Minería')
+        program = Project.objects.create(code='PROG-01', name='Programa Automatización', parent=portfolio)
+        self.project_idi.parent = program
+        self.project_idi.save()
+
+        Project.objects.create(code='PROY-P1', name='Pausado', status=ProjectStatusEnum.PAUSADA, parent=program)
+        Project.objects.create(code='PROY-T1', name='Terminado', status=ProjectStatusEnum.TERMINADO, parent=program)
+        Project.objects.create(code='PROY-D1', name='Borrador', status=ProjectStatusEnum.BORRADOR, parent=program)
 
         self.client.login(username='admin_user', password='password123')
         res = self.client.get('/proyectos/')

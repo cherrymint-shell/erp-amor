@@ -146,6 +146,9 @@ class ExpenseForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['project'].queryset = Project.objects.filter(parent__parent__isnull=False)
         self.fields['category'].queryset = Category.objects.filter(children__isnull=True)
+        if 'currency' in self.fields:
+            self.fields['currency'].required = False
+            self.fields['currency'].initial = CurrencyEnum.CLP
         if self.instance and self.instance.pk:
             try:
                 vlog = self.instance.vehicle_log
@@ -395,6 +398,12 @@ class ProjectForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['category'].queryset = Category.objects.filter(children__isnull=True)
+        self.fields['category'].required = False
+        self.fields['parent'].required = False
+        self.fields['assigned_budget_usd'].required = False
+        self.fields['assigned_budget_clp'].required = False
+        self.fields['total_income_clp'].required = False
+        self.fields['description'].required = False
 
 
 class ProjectPhaseForm(forms.ModelForm):
