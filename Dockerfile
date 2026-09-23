@@ -25,6 +25,9 @@ RUN pip install --upgrade pip && pip install --no-cache-dir -r requirements.txt
 # Copiar el proyecto
 COPY --chown=djangouser:djangouser . /app/
 
+# Crear directorios para logs, estáticos y media con permisos adecuados
+RUN mkdir -p /app/logs /app/staticfiles /app/media && chown -R djangouser:djangouser /app/logs /app/staticfiles /app/media
+
 # Dar permisos de ejecución al entrypoint
 RUN chmod +x /app/entrypoint.sh
 

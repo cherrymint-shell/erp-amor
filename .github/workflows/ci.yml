@@ -7,26 +7,33 @@ on:
     branches: [ "main" ]
 
 jobs:
-  build:
+  build-and-test:
+    name: Build, Test & Docker Verification
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - name: Checkout code
+      uses: actions/checkout@v4
       with:
         submodules: true
-    
+
+    - name: Install system dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libmagic1
+
     - name: Set up Python 3.12
       uses: actions/setup-python@v5
       with:
         python-version: "3.12"
         cache: 'pip'
-        
-    - name: Install dependencies
+
+    - name: Install Python dependencies
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
-        
-    - name: Django Syntax Check
+
+    - name: Django System & Migration Check
       env:
         SECRET_KEY: 'test-key-for-ci'
         DEBUG: 'True'
@@ -34,3 +41,18 @@ jobs:
         REDIS_URL: 'redis://localhost:6379/0'
       run: |
         python manage.py check
+        python manage.py makemigrations --check --dry-run
+
+    - name: Build Docker Image
+      run: |
+        docker build -t erp-web:ci .
+
+    - name: Verify Docker Image Execution
+      run: |
+        docker run --rm \
+          -e SECRET_KEY="ci-docker-secret" \
+          -e DEBUG="True" \
+          -e DATABASE_URL="sqlite:///:memory:" \
+          -e REDIS_URL="redis://localhost:6379/0" \
+          erp-web:ci python manage.py check
+
