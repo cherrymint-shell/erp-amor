@@ -48,10 +48,11 @@ El ERP EFINTEL está diseñado siguiendo una arquitectura de microservicios cont
 +-------------------------------------------------------------------------+
            |                                       |
            v                                       v
-+-----------------------+              +-----------------------+
-| Supabase PostgreSQL   |              | Supabase S3 Storage   |
-| (Transaction Pooler)  |              | (Evidencias Digitales)|
-+-----------------------+              +-----------------------+
++------------------------------------+              +-----------------------+
+| Supabase PostgreSQL                |              | Supabase S3 Storage   |
+| - Transaction Pooler (:6543)       |              | (Evidencias Digitales)|
+| - Direct DDL/Migrate (:5432)       |              |                       |
++------------------------------------+              +-----------------------+
 ```
 
 ---
@@ -182,8 +183,9 @@ El archivo `.env` controla el comportamiento de seguridad, conexión a bases de 
 | `ROUTER_NAME` | String | Sí | Identificador único del router en Traefik (ej. `erp-efintel`). |
 | `ALLOWED_HOSTS` | Lista | Sí | Dominios permitidos separados por coma (ej. `erp.efintel.cl,localhost`). |
 | `CSRF_TRUSTED_ORIGINS`| Lista | Sí | Orígenes confiables para validación CSRF (ej. `https://erp.efintel.cl`). |
-| `DATABASE_URL` | String | Sí | URI de conexión a Supabase PostgreSQL: `postgresql://user:pass@pooler.supabase.com:6543/postgres?sslmode=require` |
-| `CONN_MAX_AGE` | Entero | No | Duración de conexiones persistentes (default: `60` segundos). |
+| `DATABASE_URL` | String | Sí | URI del Transaction Mode Pooler de Supabase PostgreSQL (puerto 6543): `postgresql://postgres.<project_ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true`. Diseñado para alta concurrencia multiplexando sobre el pool. |
+| `DIRECT_URL` | String | Sí | URI de Conexión Directa en Session Mode a Supabase PostgreSQL (puerto 5432): `postgresql://postgres.<project_ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`. Usada exclusivamente para migraciones (`migrate`) y operaciones DDL de esquema. |
+| `CONN_MAX_AGE` | Entero | No | Duración de conexiones persistentes en Django. **Debe ser `0`** al conectar a PgBouncer en Transaction Mode (puerto 6543) para liberar sockets al pool inmediatamente tras cada solicitud HTTP. |
 | `REDIS_URL` | String | Sí | URI interna del contenedor Redis: `redis://redis:6379/0`. |
 | `USE_S3` | Booleano | Sí | `True` para delegar archivos a Supabase S3 / AWS S3 (`False` para almacenamiento local). |
 | `AWS_ACCESS_KEY_ID` | String | Si `USE_S3=True`| ID de clave de acceso a Supabase Storage / S3. |
@@ -207,9 +209,14 @@ ROUTER_NAME=erp-efintel
 ALLOWED_HOSTS=erp.efintel.cl
 CSRF_TRUSTED_ORIGINS=https://erp.efintel.cl
 
-# Base de Datos Relacional (Supabase Connection Pooler)
-DATABASE_URL=postgresql://postgres.yourproject:YourStrongPassword123@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require
-CONN_MAX_AGE=60
+# Base de Datos Relacional: Transaction Pooler (puerto 6543) para Runtime Web y Celery
+DATABASE_URL=postgresql://postgres.yourproject:YourStrongPassword123@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true
+
+# Conexión Directa en Session Mode (puerto 5432) para Migraciones y Operaciones DDL
+DIRECT_URL=postgresql://postgres.yourproject:YourStrongPassword123@aws-0-sa-east-1.pooler.supabase.com:5432/postgres
+
+# Persistencia de Conexiones (0 obligatorio para PgBouncer Transaction Mode)
+CONN_MAX_AGE=0
 
 # Broker y Caché Redis
 REDIS_URL=redis://redis:6379/0
@@ -267,9 +274,9 @@ Al iniciar el contenedor `web`, el script `entrypoint.sh` ejecuta automáticamen
 
 1. **Migraciones de Base de Datos**:
    ```bash
-   python manage.py migrate --noinput
+   DATABASE_URL="${DIRECT_URL:-$DATABASE_URL}" python manage.py migrate --noinput
    ```
-   Aplica las últimas migraciones pendientes en el esquema de PostgreSQL sin requerir interacción manual.
+   Aplica las últimas migraciones pendientes en el esquema de PostgreSQL utilizando `DIRECT_URL` (puerto 5432 en Session Mode), evitando bloqueos o limitaciones de PgBouncer en Transaction Mode.
 2. **Recolección de Archivos Estáticos**:
    ```bash
    python manage.py collectstatic --noinput
@@ -417,3 +424,15 @@ docker compose restart celery
      docker compose exec web nc -zv aws-0-sa-east-1.pooler.supabase.com 6543
      ```
   2. Verifique que la contraseña de base de datos no contenga caracteres especiales sin codificar en formato URL (URL-encoding).
+
+### Error: `OperationalError: FATAL (EMAXCONNSESSION) max clients reached in session mode`
+- **Causa**: Las peticiones HTTP o procesos worker conectan al puerto de Session Mode (5432), el cual está limitado a 15 clientes concurrentes (`pool_size: 15`), o `CONN_MAX_AGE` mantiene conexiones abiertas persistentes.
+- **Solución**:
+  1. Asegurar que `DATABASE_URL` apunte al puerto `6543` con `?pgbouncer=true`.
+  2. Verificar que `CONN_MAX_AGE=0` esté configurado para que Django libere las conexiones al pooler tras cada solicitud (`request_finished`).
+  3. Asegurar que `DISABLE_SERVER_SIDE_CURSORS = True` esté activo para compatibilidad con PgBouncer Transaction Mode.
+  4. Reservar `DIRECT_URL` (puerto 5432) exclusivamente para `manage.py migrate` y comandos DDL.
+
+### Error: `ProgrammingError: invalid dsn: invalid connection option "pgbouncer"`
+- **Causa**: La librería `django-environ` traslada los parámetros de consulta URL (`?pgbouncer=true`) directamente a `OPTIONS['pgbouncer']`, lo cual no es reconocido por `libpq`/`psycopg2`.
+- **Solución**: La configuración en `config/settings.py` sanea automáticamente el diccionario extrayendo `pgbouncer` mediante `OPTIONS.pop('pgbouncer', None)` antes de pasarlo a la conexión de PostgreSQL.

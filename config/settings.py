@@ -117,10 +117,60 @@ CHANNEL_LAYERS = {
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': env.db('DATABASE_URL', default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
+MIGRATION_COMMANDS = {
+    'migrate',
+    'makemigrations',
+    'showmigrations',
+    'squashmigrations',
+    'inspectdb',
+    'dbshell',
 }
-DATABASES['default']['CONN_MAX_AGE'] = env.int('CONN_MAX_AGE', default=60)
+is_migration_command = any(cmd in sys.argv for cmd in MIGRATION_COMMANDS)
+
+direct_url = env('DIRECT_URL', default=None)
+if not direct_url:
+    direct_url = None
+
+default_db_url = env('DATABASE_URL', default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
+
+# Route default database: DIRECT_URL for migrations, DATABASE_URL for runtime
+if is_migration_command and direct_url:
+    active_db_url = direct_url
+else:
+    active_db_url = default_db_url
+
+default_db = env.db_url_config(active_db_url)
+
+# Sanitize OPTIONS: django-environ parses ?pgbouncer=true into OPTIONS['pgbouncer'] = 'true'
+# which causes psycopg2 to crash with: invalid dsn: invalid connection option "pgbouncer"
+is_pgbouncer_flag = False
+if 'OPTIONS' in default_db and isinstance(default_db['OPTIONS'], dict):
+    pgb_val = default_db['OPTIONS'].pop('pgbouncer', None)
+    if pgb_val is not None:
+        is_pgbouncer_flag = str(pgb_val).lower() in ('true', '1', 't', 'yes')
+
+port_str = str(default_db.get('PORT', ''))
+is_pooler = (port_str == '6543') or is_pgbouncer_flag
+
+if is_pooler:
+    default_db['DISABLE_SERVER_SIDE_CURSORS'] = True
+    default_db['CONN_MAX_AGE'] = env.int('CONN_MAX_AGE', default=0)
+else:
+    default_db['DISABLE_SERVER_SIDE_CURSORS'] = env.bool('DISABLE_SERVER_SIDE_CURSORS', default=False)
+    default_db['CONN_MAX_AGE'] = env.int('CONN_MAX_AGE', default=60)
+
+DATABASES = {
+    'default': default_db,
+}
+
+# Configure direct database alias if DIRECT_URL is present
+if direct_url:
+    direct_db = env.db_url_config(direct_url)
+    if 'OPTIONS' in direct_db and isinstance(direct_db['OPTIONS'], dict):
+        direct_db['OPTIONS'].pop('pgbouncer', None)
+    direct_db['DISABLE_SERVER_SIDE_CURSORS'] = False
+    direct_db['CONN_MAX_AGE'] = env.int('DIRECT_CONN_MAX_AGE', default=0)
+    DATABASES['direct'] = direct_db
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators

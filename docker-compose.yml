@@ -8,6 +8,8 @@ services:
     environment:
       REDIS_URL: redis://redis:6379/0
       CSRF_TRUSTED_ORIGINS: https://${APP_DOMAIN}
+      DIRECT_URL: ${DIRECT_URL:-}
+      CONN_MAX_AGE: ${CONN_MAX_AGE:-0}
     volumes:
     - erp_media:/app/media
     - erp_static:/app/staticfiles
@@ -45,6 +47,8 @@ services:
     env_file: .env
     environment:
       REDIS_URL: redis://redis:6379/0
+      DIRECT_URL: ${DIRECT_URL:-}
+      CONN_MAX_AGE: ${CONN_MAX_AGE:-0}
     networks:
     - internal
     depends_on:

@@ -2,7 +2,7 @@
 set -e
 
 echo "[entrypoint] Running database migrations..."
-python manage.py migrate --noinput
+DATABASE_URL="${DIRECT_URL:-$DATABASE_URL}" python manage.py migrate --noinput
 
 echo "[entrypoint] Collecting static files..."
 python manage.py collectstatic --noinput

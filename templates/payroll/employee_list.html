@@ -33,10 +33,10 @@
       </thead>
       <tbody>
         {% for emp in employees %}
-        <tr x-show="search === '' || '{{ emp.full_name|lower }} {{ emp.rut|lower }} {{ emp.job_title|lower }}'.includes(search.toLowerCase())">
+        <tr x-show="search === '' || '{{ emp.full_name|lower }} {{ emp.rut|lower }} {{ emp.position|lower }}'.includes(search.toLowerCase())">
           <td><strong>{{ emp.rut }}</strong></td>
           <td>{{ emp.full_name }}</td>
-          <td>{{ emp.job_title }}</td>
+          <td>{{ emp.position }}</td>
           <td><span class="badge badge-blue">{{ emp.get_contract_type_display }}</span></td>
           <td>${{ emp.base_salary_clp|floatformat:"0"|intcomma }} CLP</td>
           <td>{{ emp.get_afp_display }} / {{ emp.get_health_system_display }}</td>

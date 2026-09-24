@@ -14,6 +14,8 @@ services:
     - USE_S3=${USE_S3:-False}
     - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - DATABASE_URL=${DATABASE_URL:-sqlite:////app/db.sqlite3}
+    - DIRECT_URL=${DIRECT_URL:-}
+    - CONN_MAX_AGE=${CONN_MAX_AGE:-0}
     depends_on:
     - redis
 
@@ -29,6 +31,8 @@ services:
     - USE_S3=${USE_S3:-False}
     - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - DATABASE_URL=${DATABASE_URL:-sqlite:////app/db.sqlite3}
+    - DIRECT_URL=${DIRECT_URL:-}
+    - CONN_MAX_AGE=${CONN_MAX_AGE:-0}
     depends_on:
     - redis
 
