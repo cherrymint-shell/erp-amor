@@ -489,6 +489,23 @@
         </div>
         </div> <!-- End Main Content Area -->
     </div> <!-- End Gestion Layout -->
+    <!-- Requerimiento 1 / R1: Lightbox Modal Interactivo para Evidencias (JPG/PNG/PDF) -->
+    <div id="gestionPreviewModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.85); z-index:10000; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
+        <div style="background:white; border-radius:12px; width:90%; max-width:900px; height:85vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);">
+            <div style="padding:1rem 1.5rem; background:var(--efintel-dark, #1e293b); color:white; display:flex; justify-content:space-between; align-items:center;">
+                <h3 id="gestionPreviewTitle" style="margin:0; font-size:1.1rem; font-weight:700; color:white; word-break:break-all;">Vista Previa de Evidencia</h3>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <a id="gestionPreviewDownloadBtn" href="#" target="_blank" class="btn-primary" style="padding:0.3rem 0.8rem; font-size:0.8rem; text-decoration:none; background:#0284c7;">
+                        <i data-lucide="download" style="width:14px;"></i> Descargar
+                    </a>
+                    <button onclick="closeGestionPreviewModal()" style="background:none; border:none; cursor:pointer; color:white; font-size:1.5rem; padding:0 0.5rem; line-height:1;">&times;</button>
+                </div>
+            </div>
+            <div id="gestionPreviewModalBody" style="flex:1; background:#f8fafc; display:flex; align-items:center; justify-content:center; padding:1rem; overflow:auto;">
+                <!-- Contenido dinámico (imagen o PDF embebido) -->
+            </div>
+        </div>
+    </div>
 {% endblock %}
 
 {% block extra_js %}
@@ -521,5 +538,44 @@
             }
         }
     });
+
+    function openPreview(url, title) {
+        const isPdf = url.toLowerCase().includes('.pdf') || url.toLowerCase().endsWith('.pdf');
+        if (typeof previewDocument === 'function') {
+            previewDocument(url, title, isPdf);
+            return;
+        }
+        const modal = document.getElementById('gestionPreviewModal');
+        const body = document.getElementById('gestionPreviewModalBody');
+        const downloadBtn = document.getElementById('gestionPreviewDownloadBtn');
+        const titleEl = document.getElementById('gestionPreviewTitle');
+        if (!modal || !body) return;
+
+        titleEl.textContent = title || 'Vista Previa de Evidencia';
+        if (downloadBtn) downloadBtn.href = url;
+
+        if (isPdf) {
+            body.innerHTML = `<object data="${url}" type="application/pdf" width="100%" height="100%" style="min-height:70vh; border:none;">
+                <iframe src="${url}" width="100%" height="100%" style="min-height:70vh; border:none;">
+                    Tu navegador no soporta visualización directa de PDF. <a href="${url}" target="_blank">Haz clic aquí para descargar.</a>
+                </iframe>
+            </object>`;
+        } else {
+            body.innerHTML = `<img src="${url}" alt="Evidencia" style="max-width:100%; max-height:75vh; object-fit:contain; border-radius:8px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">`;
+        }
+        modal.style.display = 'flex';
+    }
+
+    function closeGestionPreviewModal() {
+        const modal = document.getElementById('gestionPreviewModal');
+        if (modal) {
+            modal.style.display = 'none';
+            const body = document.getElementById('gestionPreviewModalBody');
+            if (body) body.innerHTML = '';
+        }
+        if (typeof closePreviewModal === 'function') {
+            closePreviewModal();
+        }
+    }
 </script>
 {% endblock %}

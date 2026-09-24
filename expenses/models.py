@@ -2,7 +2,10 @@ from simple_history.models import HistoricalRecords
 from django.db import models
 from django.contrib.auth.models import User
 from decimal import Decimal
+from datetime import date
 import uuid
+import os
+import re
 
 # Enums
 class CurrencyEnum(models.TextChoices):
@@ -218,6 +221,7 @@ class Expense(TimeStampedModel):
     amount_clp = models.DecimalField(max_digits=15, decimal_places=2, verbose_name="Monto Neto (CLP)")
     tax_type = models.CharField(max_length=20, choices=TaxTypeEnum.choices, default=TaxTypeEnum.IVA_19, verbose_name="Tipo de Impuesto")
     tax_amount_clp = models.DecimalField(max_digits=15, decimal_places=2, default=0, verbose_name="Monto Impuesto (CLP)")
+    specific_tax_clp = models.DecimalField(max_digits=15, decimal_places=2, default=Decimal('0.00'), verbose_name="Impuesto Específico al Combustible (CLP)")
     total_amount_clp = models.DecimalField(max_digits=15, decimal_places=2, default=0, verbose_name="Monto Total (CLP)")
     
     amount_usd = models.DecimalField(max_digits=15, decimal_places=2, default=0, verbose_name="Monto Total (USD)")
@@ -254,7 +258,8 @@ class Expense(TimeStampedModel):
         
         amount = Decimal(str(self.amount_clp or '0'))
         tax = Decimal(str(self.tax_amount_clp or '0'))
-        expected = amount + tax
+        specific_tax = Decimal(str(getattr(self, 'specific_tax_clp', '0') or '0'))
+        expected = amount + tax + specific_tax
         
         if self.total_amount_clp and abs(self.total_amount_clp - expected) > Decimal('1.0'):
             raise ValidationError({'total_amount_clp': f'Discrepancia. Total esperado: {expected}'})
@@ -314,12 +319,16 @@ class VehicleLog(models.Model):
     route_origin = models.CharField(max_length=150, verbose_name="Origen", default="Oficina / Base")
     route_destination = models.CharField(max_length=150, verbose_name="Destino / Faena")
     
-    log_date = models.DateField(verbose_name="Fecha de Registro")
+    log_date = models.DateField(default=date.today, verbose_name="Fecha de Registro")
     notes = models.TextField(blank=True, verbose_name="Observaciones de Ruta")
     
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
+        if not self.log_date:
+            self.log_date = self.expense.date if (self.expense and self.expense.date) else date.today()
+        if not self.project_id and self.expense and self.expense.project_id:
+            self.project = self.expense.project
         if self.odometer_end and self.odometer_start and self.odometer_end >= self.odometer_start:
             self.km_traveled = self.odometer_end - self.odometer_start
         super().save(*args, **kwargs)
@@ -333,9 +342,36 @@ class VehicleLog(models.Model):
         ordering = ['-log_date']
 
 
+def expense_evidence_path(instance, filename):
+    """
+    Storage naming helper for Document evidence files.
+    Normalizes stored filename to evidences/{project_code}_{category}_{uuid}.{ext},
+    hiding the original client filename on disk/S3.
+    """
+    ext = os.path.splitext(filename)[1].lower() if filename else ''
+    if not ext:
+        ext = '.bin'
+
+    proj_code = 'PROY'
+    cat_code = 'CAT'
+    if instance and getattr(instance, 'expense', None):
+        exp = instance.expense
+        if getattr(exp, 'project', None):
+            proj_code = exp.project.code or exp.project.name or 'PROY'
+        if getattr(exp, 'category', None):
+            cat_code = exp.category.code or exp.category.name or 'CAT'
+
+    clean_proj = re.sub(r'[^a-zA-Z0-9_-]', '_', str(proj_code).strip())
+    clean_cat = re.sub(r'[^a-zA-Z0-9_-]', '_', str(cat_code).strip())
+    unique_id = uuid.uuid4().hex[:12]
+
+    safe_filename = f"{clean_proj}_{clean_cat}_{unique_id}{ext}"
+    return f"evidences/{safe_filename}"
+
+
 class Document(models.Model):
     expense = models.ForeignKey(Expense, on_delete=models.CASCADE, related_name='documents', verbose_name="Gasto Relacionado")
-    file = models.FileField(upload_to='evidences/', verbose_name="Archivo Adjunto")
+    file = models.FileField(upload_to=expense_evidence_path, verbose_name="Archivo Adjunto")
     file_type = models.CharField(max_length=50, blank=True, verbose_name="Tipo de Archivo")
     title = models.CharField(max_length=200, blank=True, verbose_name="Título del Documento")
     uploaded_at = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Subida")
@@ -346,11 +382,15 @@ class Document(models.Model):
 
     @property
     def is_image(self):
+        if not self.file or not self.file.name:
+            return False
         ext = self.file.name.lower().split('.')[-1] if '.' in self.file.name else ''
         return ext in ['jpg', 'jpeg', 'png', 'gif', 'webp']
 
     @property
     def is_pdf(self):
+        if not self.file or not self.file.name:
+            return False
         return self.file.name.lower().endswith('.pdf')
 
     class Meta:

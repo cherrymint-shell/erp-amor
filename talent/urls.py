@@ -6,6 +6,7 @@ app_name = 'talent'
 urlpatterns = [
     path('', views.candidate_list, name='talent_index'),
     path('especialistas/', views.candidate_list, name='candidate_list'),
+    path('diccionario/', views.taxonomy_dictionary, name='taxonomy_dictionary'),
     path('especialistas/nuevo/', views.candidate_create, name='candidate_create'),
     path('especialistas/<int:pk>/', views.candidate_detail, name='candidate_detail'),
     path('especialistas/<int:pk>/editar/', views.candidate_edit, name='candidate_edit'),

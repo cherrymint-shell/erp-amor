@@ -159,16 +159,21 @@
                             {% for doc in form.instance.documents.all %}
                                 <div class="document-row" id="doc-row-{{ doc.id }}" style="display: flex; justify-content: space-between; align-items: center; background: white; padding: 0.5rem 0.75rem; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 0.8rem;">
                                     <span style="font-weight: 500; color: var(--efintel-dark); display: flex; align-items: center; gap: 0.5rem;">
-                                        {% if ".pdf" in doc.file.name|lower %}
-                                            <i data-lucide="file-text" style="width: 18px; color: #ef4444;"></i>
+                                        {% if doc.is_pdf or ".pdf" in doc.file.name|lower %}
+                                            <i data-lucide="file-text" style="width: 22px; height: 22px; color: #ef4444; cursor: pointer;" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', true)"></i>
                                         {% else %}
-                                            <img src="{{ doc.file.url }}" style="width: 24px; height: 24px; object-fit: cover; border-radius: 3px; border: 1px solid #cbd5e1;" alt="thumbnail">
+                                            <img src="{{ doc.file.url }}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1; cursor: pointer;" alt="thumbnail" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', false)">
                                         {% endif %}
-                                        <a href="{{ doc.file.url }}" target="_blank" style="color: var(--efintel-blue); text-decoration: none;">{{ doc.title|default:doc.file.name }}</a>
+                                        <a href="javascript:void(0);" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})" style="color: var(--efintel-blue); text-decoration: none;" title="Ver vista previa de evidencia">{{ doc.title|default:doc.file.name }}</a>
                                     </span>
-                                    <button type="button" onclick="deleteDocument(event, {{ doc.id }})" style="background: none; border: none; color: var(--efintel-danger); cursor: pointer; display: flex; align-items: center; padding: 0.2rem;" title="Eliminar evidencia">
-                                        <i data-lucide="trash-2" style="width: 14px;"></i>
-                                    </button>
+                                    <div style="display: flex; align-items: center; gap: 0.4rem;">
+                                        <button type="button" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})" style="background: none; border: none; color: var(--efintel-blue); cursor: pointer; display: flex; align-items: center; padding: 0.2rem;" title="Previsualizar evidencia">
+                                            <i data-lucide="eye" style="width: 15px;"></i>
+                                        </button>
+                                        <button type="button" onclick="deleteDocument(event, {{ doc.id }})" style="background: none; border: none; color: var(--efintel-danger); cursor: pointer; display: flex; align-items: center; padding: 0.2rem;" title="Eliminar evidencia">
+                                            <i data-lucide="trash-2" style="width: 15px;"></i>
+                                        </button>
+                                    </div>
                                 </div>
                             {% endfor %}
                         </div>

@@ -55,3 +55,6 @@ celerybeat.pid
 # Env variants
 .env.*
 !.env.example
+
+# Antigravity agents temporary configs
+.agents/

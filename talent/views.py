@@ -163,3 +163,30 @@ def evaluation_create(request, candidate_pk=None):
 def evaluation_detail(request, pk):
     eval_obj = get_object_or_404(EvaluationRubric7D.objects.select_related('candidate', 'evaluator'), pk=pk)
     return render(request, 'talent/evaluation_detail.html', {'eval': eval_obj})
+
+
+@login_required
+def taxonomy_dictionary(request):
+    """
+    R3: Diccionario visual interactivo de la taxonomía oficial de 9 partidas,
+    subcategorías y especialidades técnicas.
+    """
+    specialist_counts = {}
+    for code in SPECIALTY_TAXONOMY.keys():
+        specialist_counts[code] = SpecialistCandidate.objects.filter(
+            category_code=code,
+            status=CandidateStatusEnum.APROBADO_CARTERA
+        ).count()
+
+    total_specialties = sum(
+        len(specs)
+        for cat in SPECIALTY_TAXONOMY.values()
+        for specs in cat["subcategories"].values()
+    )
+
+    return render(request, 'talent/dictionary.html', {
+        'taxonomy': SPECIALTY_TAXONOMY,
+        'specialist_counts': specialist_counts,
+        'total_categories': len(SPECIALTY_TAXONOMY),
+        'total_specialties': total_specialties,
+    })

@@ -65,8 +65,11 @@
     <a href="{% url 'payroll:employee_list' %}" class="nav-tab {% if 'payroll' in request.resolver_match.namespace %}active{% endif %}">
       <i data-lucide="users" style="width:16px;"></i> Remuneraciones
     </a>
-    <a href="{% url 'talent:candidate_list' %}" class="nav-tab {% if 'talent' in request.resolver_match.namespace %}active{% endif %}">
+    <a href="{% url 'talent:candidate_list' %}" class="nav-tab {% if 'talent' in request.resolver_match.namespace and request.resolver_match.url_name != 'taxonomy_dictionary' %}active{% endif %}">
       <i data-lucide="award" style="width:16px;"></i> Cartera Talento
+    </a>
+    <a href="{% url 'taxonomy_dictionary' %}" class="nav-tab {% if request.resolver_match.url_name == 'taxonomy_dictionary' %}active{% endif %}">
+      <i data-lucide="book-open" style="width:16px;"></i> Diccionario
     </a>
     {% if 'Administrador Finanzas' in request.user.groups.all.0.name or 'Administrador' in request.user.groups.all.0.name or request.user.is_superuser %}
     <a href="{% url 'f29_simulator' %}" class="nav-tab {% if request.resolver_match.url_name == 'f29_simulator' %}active{% endif %}">

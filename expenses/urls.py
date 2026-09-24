@@ -1,9 +1,11 @@
 from django.urls import path
 from . import views
+from talent.views import taxonomy_dictionary
 
 urlpatterns = [
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
+    path('diccionario/', taxonomy_dictionary, name='taxonomy_dictionary'),
     
     path('', views.dashboard, name='dashboard'),
     path('gastos/', views.ExpenseListView.as_view(), name='expense_list'),

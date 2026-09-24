@@ -127,52 +127,96 @@
         </div>
     </div>
 
-    <!-- Evidence Preview Modal -->
-    <div id="previewModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:10000; justify-content:center; align-items:center;">
-        <div style="background:white; padding:1.5rem; border-radius:8px; width:90%; max-width:800px; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-                <h3 id="previewTitle" style="margin:0; color:var(--efintel-petroleum); font-size:1.1rem; word-break: break-all;">Vista Previa</h3>
-                <button onclick="document.getElementById('previewModal').style.display='none'" style="background:none; border:none; cursor:pointer; color:#64748b; padding:0.5rem;">
-                    <i data-lucide="x"></i>
-                </button>
-            </div>
-            <div style="flex:1; overflow:hidden; display:flex; justify-content:center; align-items:center; background:#f1f5f9; border-radius:6px; position:relative;">
-                <img id="previewImage" src="" alt="Evidencia" style="max-width:100%; max-height:70vh; object-fit:contain; border-radius:4px;">
-                <div id="previewFallback" style="display:none; text-align:center; padding: 2rem;">
-                    <i data-lucide="file-text" style="width:48px; height:48px; color:#94a3b8; margin-bottom:1rem;"></i>
-                    <p style="color:#475569; font-weight:500;">No hay vista previa disponible para este tipo de archivo.</p>
-                    <a id="previewDownloadBtn" href="#" target="_blank" class="btn-primary" style="display:inline-flex; align-items:center; gap:0.5rem; margin-top:1rem; text-decoration:none;">
-                        <i data-lucide="download" style="width:16px;"></i> Descargar Archivo
+    <!-- Evidence Preview Lightbox Modal -->
+    <div id="previewModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.85); z-index:10000; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
+        <div style="background:white; border-radius:12px; width:90%; max-width:900px; height:85vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);">
+            <div style="padding:1rem 1.5rem; background:var(--efintel-dark, #1e293b); color:white; display:flex; justify-content:space-between; align-items:center;">
+                <h3 id="previewTitle" style="margin:0; font-size:1.1rem; font-weight:700; color:white; word-break:break-all;">Vista Previa de Evidencia</h3>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <a id="previewDownloadBtn" href="#" target="_blank" class="btn-primary" style="padding:0.3rem 0.8rem; font-size:0.8rem; text-decoration:none; background:#0284c7;">
+                        <i data-lucide="download" style="width:14px;"></i> Descargar
                     </a>
+                    <button onclick="closePreviewModalSafe()" style="background:none; border:none; cursor:pointer; color:white; font-size:1.5rem; padding:0 0.5rem; line-height:1;">&times;</button>
                 </div>
+            </div>
+            <div id="previewModalBody" style="flex:1; background:#f8fafc; display:flex; align-items:center; justify-content:center; padding:1rem; overflow:auto;">
+                <!-- Embedded image or PDF directly in modal -->
             </div>
         </div>
     </div>
 
     <script>
         function openPreview(url, title) {
+            const isPdf = url.toLowerCase().includes('.pdf') || url.toLowerCase().endsWith('.pdf');
+            if (typeof previewDocument === 'function') {
+                previewDocument(url, title, isPdf);
+                return;
+            }
             const modal = document.getElementById('previewModal');
-            const img = document.getElementById('previewImage');
-            const fallback = document.getElementById('previewFallback');
+            const body = document.getElementById('previewModalBody');
             const downloadBtn = document.getElementById('previewDownloadBtn');
             const titleEl = document.getElementById('previewTitle');
+            if (!modal || !body) return;
             
-            titleEl.textContent = title;
+            titleEl.textContent = title || 'Vista Previa de Evidencia';
+            if (downloadBtn) downloadBtn.href = url;
             
-            // Check if it's an image
-            const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-            
-            if (isImage) {
-                img.src = url;
-                img.style.display = 'block';
-                fallback.style.display = 'none';
+            if (isPdf) {
+                body.innerHTML = `<object data="${url}" type="application/pdf" width="100%" height="100%" style="min-height:70vh; border:none;">
+                    <iframe src="${url}" width="100%" height="100%" style="min-height:70vh; border:none;">
+                        Tu navegador no soporta visualización directa de PDF. <a href="${url}" target="_blank">Haz clic aquí para descargar.</a>
+                    </iframe>
+                </object>`;
             } else {
-                img.style.display = 'none';
-                fallback.style.display = 'block';
-                downloadBtn.href = url;
+                body.innerHTML = `<img src="${url}" alt="Evidencia" style="max-width:100%; max-height:75vh; object-fit:contain; border-radius:8px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">`;
             }
-            
             modal.style.display = 'flex';
+        }
+
+        function closePreviewModalSafe() {
+            const modal = document.getElementById('previewModal');
+            if (modal) {
+                modal.style.display = 'none';
+                const body = document.getElementById('previewModalBody');
+                if (body) body.innerHTML = '';
+            }
+            if (typeof closePreviewModal === 'function') {
+                closePreviewModal();
+            }
+        }
+
+        function deleteEvidenceInRow(e, docId, el) {
+            e.preventDefault();
+            if (!confirm('¿Estás seguro de que deseas eliminar este archivo de evidencia individualmente?')) return;
+            
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? 
+                document.querySelector('[name=csrfmiddlewaretoken]').value : 
+                (document.cookie.match(/csrftoken=([^;]+)/) || [])[1];
+            
+            fetch(`/gastos/documento/${docId}/eliminar/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken,
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const container = el.closest('div');
+                    if (container) {
+                        container.style.transition = 'all 0.3s';
+                        container.style.opacity = '0';
+                        setTimeout(() => container.remove(), 300);
+                    }
+                } else {
+                    alert('Error: ' + (data.error || 'No se pudo eliminar el documento.'));
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Error al conectar con el servidor.');
+            });
         }
     </script>
 {% endblock %}

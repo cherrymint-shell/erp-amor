@@ -2,10 +2,14 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User, Group
 from decimal import Decimal
 from datetime import date
+import os
+from django.core.files.uploadedfile import SimpleUploadedFile
 from expenses.models import (
     Expense, Project, Category, SystemSetting, Vendor, ProjectPhase, 
-    ProjectStatusEnum, TaxTypeEnum, ExpenseTypeEnum, VehicleLog
+    ProjectStatusEnum, TaxTypeEnum, ExpenseTypeEnum, VehicleLog,
+    Document, expense_evidence_path, ApprovalStatusEnum
 )
+from expenses.forms import ExpenseForm
 from expenses.services.sii import SIIService
 from talent.models import SpecialistCategoryEnum, SpecialistCandidate
 from procurement.models import ItemCatalog, Category as ProcurementCategory
@@ -179,3 +183,275 @@ class ERPRequirementsTestCase(TestCase):
             user=self.admin
         )
         self.assertFalse(exp_office.is_vehicle_category())
+
+
+class Milestone1EvidenceAndPreviewTestCase(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_m1', 'admin@m1.cl', 'password123')
+        self.regular_user = User.objects.create_user('user_m1', 'user@m1.cl', 'password123')
+        self.other_user = User.objects.create_user('user_other', 'other@m1.cl', 'password123')
+
+        self.setting, _ = SystemSetting.objects.get_or_create(
+            id=1,
+            defaults={'usd_exchange_rate': 950.0, 'iva_rate': Decimal('19.00')}
+        )
+
+        self.portfolio = Project.objects.create(code='PORT-M1', name='Portafolio Minería')
+        self.program = Project.objects.create(code='PROG-M1', name='Programa Automatización', parent=self.portfolio)
+        self.cost_center = Project.objects.create(code='PRY-M1', name='Centro de Costo M1', parent=self.program)
+
+        self.category = Category.objects.create(code='3101', name='Combustibles / Bencina')
+        self.vendor = Vendor.objects.create(rut='76.543.210-3', name='Copec Chile')
+
+        # Real header bytes for PDF and PNG
+        self.pdf_bytes = b"%PDF-1.4\n1 0 obj\n<<\n/Type /Catalog\n>>\nendobj\ntrailer\n<<\n/Root 1 0 R\n>>\n%%EOF"
+        self.png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+
+    def test_clean_receipt_accepts_pdf_and_images(self):
+        """Test R1.1: clean_receipt allows PDF, PNG, JPG and rejects invalid extensions."""
+        file_pdf = SimpleUploadedFile("recibo.pdf", self.pdf_bytes, content_type="application/pdf")
+        file_png = SimpleUploadedFile("comprobante.png", self.png_bytes, content_type="image/png")
+        
+        form_data = {
+            'project': self.cost_center.id,
+            'category': self.category.id,
+            'vendor': self.vendor.id,
+            'amount_clp': '50.000',
+            'tax_type': TaxTypeEnum.IVA_19,
+            'tax_amount_clp': '9.500',
+            'total_amount_clp': '59.500',
+            'date': '2026-09-23',
+            'description': 'Gasto de prueba con PDF y PNG'
+        }
+        
+        # Valid files (PDF + PNG)
+        form = ExpenseForm(data=form_data, files={'receipt': [file_pdf, file_png]})
+        self.assertTrue(form.is_valid(), f"Form validation failed with errors: {form.errors}")
+
+        # Invalid file (.exe)
+        bad_file = SimpleUploadedFile("malware.exe", b"MZexecutabledata", content_type="application/octet-stream")
+        form_bad = ExpenseForm(data=form_data, files={'receipt': [bad_file]})
+        self.assertFalse(form_bad.is_valid())
+        self.assertIn('receipt', form_bad.errors)
+
+    def test_storage_naming_normalization_expense_evidence_path(self):
+        """Test R1.3: Storage naming helper normalizes filename to {project_code}_{category}_{uuid}.{ext}."""
+        expense = Expense.objects.create(
+            project=self.cost_center,
+            category=self.category,
+            amount_clp=50000,
+            date=date.today(),
+            description='Gasto para test de naming',
+            user=self.admin
+        )
+        doc = Document(expense=expense)
+        generated_path = expense_evidence_path(doc, "Original_Client_Filename_Confidential_123.pdf")
+
+        self.assertTrue(generated_path.startswith("evidences/"))
+        self.assertTrue(generated_path.endswith(".pdf"))
+        self.assertIn("PRY-M1", generated_path)
+        self.assertIn("3101", generated_path)
+        self.assertNotIn("Original_Client_Filename", generated_path)
+        self.assertNotIn("Confidential", generated_path)
+
+    def test_document_model_creation_and_properties(self):
+        """Test R1.1 & R1.5: Document model properties is_pdf and is_image."""
+        expense = Expense.objects.create(
+            project=self.cost_center,
+            category=self.category,
+            amount_clp=60000,
+            date=date.today(),
+            description='Gasto propiedades de documento',
+            user=self.admin
+        )
+        file_pdf = SimpleUploadedFile("factura.pdf", self.pdf_bytes, content_type="application/pdf")
+        file_png = SimpleUploadedFile("boleta.png", self.png_bytes, content_type="image/png")
+
+        doc_pdf = Document.objects.create(expense=expense, file=file_pdf, uploaded_by=self.admin)
+        doc_png = Document.objects.create(expense=expense, file=file_png, uploaded_by=self.admin)
+
+        self.assertTrue(doc_pdf.is_pdf)
+        self.assertFalse(doc_pdf.is_image)
+
+        self.assertTrue(doc_png.is_image)
+        self.assertFalse(doc_png.is_pdf)
+
+        # Confirm normalized storage path on saved Document
+        self.assertIn("PRY-M1", doc_pdf.file.name)
+        self.assertNotIn("factura.pdf", doc_pdf.file.name)
+
+    def test_multiple_evidences_upload_via_view(self):
+        """Test R1.1 & R1.2: Upload 2 or more files attached to an Expense via ExpenseCreateView."""
+        self.client.login(username='admin_m1', password='password123')
+        
+        file1 = SimpleUploadedFile("evidence_invoice.pdf", self.pdf_bytes, content_type="application/pdf")
+        file2 = SimpleUploadedFile("evidence_receipt.png", self.png_bytes, content_type="image/png")
+
+        post_data = {
+            'project': self.cost_center.id,
+            'category': self.category.id,
+            'vendor': self.vendor.id,
+            'amount_clp': '120.000',
+            'tax_type': TaxTypeEnum.IVA_19,
+            'tax_amount_clp': '22.800',
+            'total_amount_clp': '142.800',
+            'date': '2026-09-23',
+            'description': 'Múltiples evidencias subidas',
+            'receipt': [file1, file2],
+        }
+
+        response = self.client.post('/gastos/nuevo/', post_data, follow=False)
+        self.assertEqual(response.status_code, 302)
+
+        created_expense = Expense.objects.filter(description='Múltiples evidencias subidas').first()
+        self.assertIsNotNone(created_expense)
+        self.assertEqual(created_expense.documents.count(), 2)
+
+        docs = list(created_expense.documents.all())
+        extensions = [os.path.splitext(d.file.name)[1].lower() for d in docs]
+        self.assertIn('.pdf', extensions)
+        self.assertIn('.png', extensions)
+
+    def test_individual_evidence_deletion_success(self):
+        """Test R1.4: Safe deletion of an individual evidence without affecting the expense record."""
+        expense = Expense.objects.create(
+            project=self.cost_center,
+            category=self.category,
+            amount_clp=80000,
+            date=date.today(),
+            description='Gasto para test de eliminación individual',
+            user=self.admin
+        )
+        file1 = SimpleUploadedFile("doc1.pdf", self.pdf_bytes, content_type="application/pdf")
+        file2 = SimpleUploadedFile("doc2.png", self.png_bytes, content_type="image/png")
+        doc1 = Document.objects.create(expense=expense, file=file1, uploaded_by=self.admin)
+        doc2 = Document.objects.create(expense=expense, file=file2, uploaded_by=self.admin)
+
+        self.assertEqual(expense.documents.count(), 2)
+
+        self.client.login(username='admin_m1', password='password123')
+        del_response = self.client.post(f'/gastos/documento/{doc1.id}/eliminar/')
+        self.assertEqual(del_response.status_code, 200)
+        self.assertTrue(del_response.json().get('success'))
+
+        # Document 1 deleted, Document 2 remains, Expense remains
+        self.assertFalse(Document.objects.filter(id=doc1.id).exists())
+        self.assertTrue(Document.objects.filter(id=doc2.id).exists())
+        self.assertEqual(expense.documents.count(), 1)
+        self.assertTrue(Expense.objects.filter(id=expense.id).exists())
+
+    def test_individual_evidence_deletion_htmx(self):
+        """Test R1.4: Individual evidence deletion via HTMX returns empty 200 response."""
+        expense = Expense.objects.create(
+            project=self.cost_center,
+            category=self.category,
+            amount_clp=45000,
+            date=date.today(),
+            description='Gasto HTMX delete',
+            user=self.admin
+        )
+        file1 = SimpleUploadedFile("htmx_doc.pdf", self.pdf_bytes, content_type="application/pdf")
+        doc = Document.objects.create(expense=expense, file=file1, uploaded_by=self.admin)
+
+        self.client.login(username='admin_m1', password='password123')
+        response = self.client.post(f'/gastos/documento/{doc.id}/eliminar/', HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b'')
+        self.assertFalse(Document.objects.filter(id=doc.id).exists())
+
+    def test_individual_evidence_deletion_forbidden_in_finanzas_status(self):
+        """Test R1.4: Evidence deletion blocked if expense is in SOLICITADO_FINANZAS or LIBERADO_PAGADO."""
+        expense = Expense.objects.create(
+            project=self.cost_center,
+            category=self.category,
+            amount_clp=50000,
+            date=date.today(),
+            description='Gasto en finanzas',
+            user=self.admin,
+            approval_status=ApprovalStatusEnum.SOLICITADO_FINANZAS
+        )
+        doc = Document.objects.create(
+            expense=expense,
+            file=SimpleUploadedFile("locked.pdf", self.pdf_bytes, content_type="application/pdf"),
+            uploaded_by=self.admin
+        )
+
+        self.client.login(username='admin_m1', password='password123')
+        response = self.client.post(f'/gastos/documento/{doc.id}/eliminar/')
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json().get('success'))
+        self.assertTrue(Document.objects.filter(id=doc.id).exists())
+
+    def test_individual_evidence_deletion_permission_denied_for_other_user(self):
+        """Test R1.4: Non-owner non-admin user cannot delete evidence."""
+        expense = Expense.objects.create(
+            project=self.cost_center,
+            category=self.category,
+            amount_clp=50000,
+            date=date.today(),
+            description='Gasto ajeno',
+            user=self.regular_user
+        )
+        doc = Document.objects.create(
+            expense=expense,
+            file=SimpleUploadedFile("private.pdf", self.pdf_bytes, content_type="application/pdf"),
+            uploaded_by=self.regular_user
+        )
+
+        self.client.login(username='user_other', password='password123')
+        response = self.client.post(f'/gastos/documento/{doc.id}/eliminar/')
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Document.objects.filter(id=doc.id).exists())
+
+    def test_expense_edit_adds_additional_documents(self):
+        """Test R1.2: Adding more documents when editing an existing expense."""
+        expense = Expense.objects.create(
+            project=self.cost_center,
+            category=self.category,
+            amount_clp=90000,
+            date=date.today(),
+            description='Gasto inicial con 1 doc',
+            user=self.admin
+        )
+        file1 = SimpleUploadedFile("initial.png", self.png_bytes, content_type="image/png")
+        Document.objects.create(expense=expense, file=file1, uploaded_by=self.admin)
+        self.assertEqual(expense.documents.count(), 1)
+
+        self.client.login(username='admin_m1', password='password123')
+        file2 = SimpleUploadedFile("second_evidence.pdf", self.pdf_bytes, content_type="application/pdf")
+        post_data = {
+            'project': self.cost_center.id,
+            'category': self.category.id,
+            'vendor': self.vendor.id,
+            'amount_clp': '90.000',
+            'tax_type': TaxTypeEnum.IVA_19,
+            'tax_amount_clp': '17.100',
+            'total_amount_clp': '107.100',
+            'date': '2026-09-23',
+            'description': 'Gasto editado con 2 docs',
+            'receipt': [file2]
+        }
+
+        res = self.client.post(f'/gastos/{expense.id}/editar/', post_data, follow=False)
+        self.assertEqual(res.status_code, 302)
+        expense.refresh_from_db()
+        self.assertEqual(expense.documents.count(), 2)
+
+    def test_preview_modal_present_in_templates(self):
+        """Test R1.5: Interactive preview modal markup present in expense_list and gestion."""
+        self.client.login(username='admin_m1', password='password123')
+
+        res_list = self.client.get('/gastos/')
+        self.assertEqual(res_list.status_code, 200)
+        content_list = res_list.content.decode()
+        self.assertIn('previewModal', content_list)
+        self.assertIn('previewDocument', content_list)
+        self.assertIn('application/pdf', content_list)
+
+        res_gestion = self.client.get('/gestion/')
+        self.assertEqual(res_gestion.status_code, 200)
+        content_gestion = res_gestion.content.decode()
+        self.assertIn('gestionPreviewModal', content_gestion)
+        self.assertIn('application/pdf', content_gestion)
+

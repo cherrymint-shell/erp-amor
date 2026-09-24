@@ -13,13 +13,25 @@
         {% if expense.documents.all %}
         <div style="margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.2rem;">
             {% for doc in expense.documents.all %}
-            <div style="display:inline-flex; align-items:center; gap:0.3rem;">
-                <a href="javascript:void(0);" onclick="openPreview('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}')" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;" title="Ver Evidencia">
-                    <i data-lucide="eye" style="width:10px;"></i> {{ doc.title|default:doc.file.name|truncatechars:20 }}
+            <div style="display:inline-flex; align-items:center; gap:0.3rem;" id="doc-badge-{{ doc.id }}">
+                <a href="javascript:void(0);" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;" title="Ver Evidencia">
+                    {% if doc.is_pdf or ".pdf" in doc.file.name|lower %}
+                        <i data-lucide="file-text" style="width:11px; color:#ef4444;"></i>
+                    {% else %}
+                        <i data-lucide="eye" style="width:11px;"></i>
+                    {% endif %}
+                    {{ doc.title|default:doc.file.name|truncatechars:20 }}
                 </a>
                 <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-gray);" title="Descargar">
                     <i data-lucide="download" style="width:10px;"></i>
                 </a>
+                {% if expense.approval_status != 'SOLICITADO_FINANZAS' and expense.approval_status != 'LIBERADO_PAGADO' %}
+                    {% if request.user.groups.all.0.name == 'Administrador' or request.user.is_superuser or expense.user == request.user %}
+                    <a href="javascript:void(0);" onclick="deleteEvidenceInRow(event, {{ doc.id }}, this)" style="font-size:0.65rem; color:var(--efintel-danger); text-decoration:none;" title="Eliminar evidencia">
+                        <i data-lucide="trash-2" style="width:10px;"></i>
+                    </a>
+                    {% endif %}
+                {% endif %}
             </div>
             {% endfor %}
         </div>

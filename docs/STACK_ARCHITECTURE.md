@@ -1,5 +1,10 @@
 # Arquitectura y Stack Tecnológico - EFINTEL ERP
 
+> **Documentación de Arquitectura de Alto Nivel (R4 / Iteración 5):**
+> - [Arquitectura General y Diagramas C4 / Mermaid (Niveles 1, 2 y 3)](ARCHITECTURE.md)
+> - [Diccionario de Datos y Modelo Entidad-Relación (ERD Completo)](DATA_DICTIONARY_ERD.md)
+> - [Guía Operativa y Manual de Despliegue en Portainer / Docker Compose](DEPLOYMENT_GUIDE.md)
+
 Este documento detalla la arquitectura técnica elegida para el desarrollo, escalabilidad y mantenimiento del ERP de EFINTEL. La selección del stack se basa en mantener una alta velocidad de desarrollo, aprovechando las capacidades asíncronas de Python moderno y evitando la sobrecarga de mantener un frontend y backend separados (SPA).
 
 ---

@@ -192,7 +192,8 @@ class ExpenseCreateView(LoginRequiredMixin, CreateView):
                     expense=expense,
                     file=f,
                     title=semantic_title,
-                    uploaded_by=self.request.user
+                    uploaded_by=self.request.user,
+                    file_type='application/pdf' if ext == '.pdf' else 'image'
                 )
                 
         AuditLog.objects.create(
@@ -247,7 +248,8 @@ def expense_edit(request, pk):
                         expense=exp,
                         file=f,
                         title=semantic_title,
-                        uploaded_by=request.user
+                        uploaded_by=request.user,
+                        file_type='application/pdf' if ext == '.pdf' else 'image'
                     )
             
             AuditLog.objects.create(
@@ -846,29 +848,35 @@ def accounts_payable(request):
 
 @login_required
 def delete_document(request, pk):
-    if request.method == 'POST':
+    if request.method in ['POST', 'DELETE']:
         doc = get_object_or_404(Document, pk=pk)
         
         # Permissions check
         user_groups = request.user.groups.values_list('name', flat=True)
         if not (request.user.is_superuser or 'Administrador' in user_groups or doc.expense.user == request.user):
+            if request.headers.get('HX-Request'):
+                return HttpResponse("No tienes permisos para eliminar este documento.", status=403)
             return JsonResponse({'success': False, 'error': 'No tienes permisos para eliminar este documento.'}, status=403)
             
         # Status check
         if doc.expense.approval_status in [ApprovalStatusEnum.SOLICITADO_FINANZAS, ApprovalStatusEnum.LIBERADO_PAGADO]:
+            if request.headers.get('HX-Request'):
+                return HttpResponse("No puedes eliminar evidencias de un gasto en finanzas o pagado.", status=400)
             return JsonResponse({'success': False, 'error': 'No puedes eliminar evidencias de un gasto en finanzas o pagado.'}, status=400)
             
-        # Delete file
+        # Delete file safely across local filesystem and S3 storage
         if doc.file:
             try:
-                if os.path.exists(doc.file.path):
-                    os.remove(doc.file.path)
+                doc.file.delete(save=False)
             except Exception as e:
-                logger.error(f"Error removing file: {e}", exc_info=True)
+                logger.error(f"Error removing file from storage: {e}", exc_info=True)
                 
-        # Delete object
+        # Delete object from database
         doc.delete()
-        return JsonResponse({'success': True})
+        
+        if request.headers.get('HX-Request'):
+            return HttpResponse("", status=200)
+        return JsonResponse({'success': True, 'message': 'Evidencia eliminada correctamente.'})
     return JsonResponse({'success': False, 'error': 'Método no permitido.'}, status=405)
 
 
@@ -1080,11 +1088,10 @@ def f29_simulator(request):
     return render(request, 'expenses/f29_simulator.html', context)
 
 @login_required
-@role_required('Administrador', 'Administrador Finanzas', 'Aprobador', 'Rendidor')
 def download_excel_template(request):
     excel_file = generate_expense_template()
     response = HttpResponse(excel_file, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    response['Content-Disposition'] = f'attachment; filename="Plantilla_Gastos.xlsx"'
+    response['Content-Disposition'] = 'attachment; filename="Plantilla_Gastos.xlsx"'
     return response
 
 @login_required
