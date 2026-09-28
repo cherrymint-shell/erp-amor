@@ -62,14 +62,25 @@ def create_mock_jpg(filename="boleta.jpg"):
     return SimpleUploadedFile(filename, jpg_bytes, content_type="image/jpeg")
 
 def create_mock_excel(rows=None):
-    """Creates an in-memory .xlsx file using openpyxl."""
+    """
+    Creates an in-memory .xlsx file using the canonical 16-column template layout.
+    If rows is None, a valid default row is included.
+    Each row must be a list matching TEMPLATE_COLUMNS order:
+      [Fecha, Centro de Costos/Proyecto, Monto Neto (CLP), Tipo de Impuesto,
+       Monto Impuesto (CLP), Monto Total (CLP), Moneda Original,
+       ¿Rendición de Gastos?, Responsable, Estado de Rendición,
+       Proveedor Nombre, Proveedor RUT, Región, Comuna, Evidencia, Total]
+    """
     import openpyxl
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "Gastos"
+    ws.title = "Plantilla_Gastos"
     headers = [
-        "RUT Proveedor", "Fecha", "Monto", "Tipo Impuesto",
-        "Categoría", "Centro de Costo", "Moneda", "Descripción"
+        'Fecha', 'Centro de Costos/Proyecto', 'Monto Neto (CLP)',
+        'Tipo de Impuesto', 'Monto Impuesto (CLP)', 'Monto Total (CLP)',
+        'Moneda Original', '¿Rendición de Gastos?', 'Responsable',
+        'Estado de Rendición', 'Proveedor Nombre', 'Proveedor RUT',
+        'Región', 'Comuna', 'Evidencia', 'Total',
     ]
     ws.append(headers)
     if rows:
@@ -77,13 +88,16 @@ def create_mock_excel(rows=None):
             ws.append(r)
     else:
         ws.append([
-            "76.543.210-3", "2026-09-23", 150000, "IVA_19",
-            "Arriendo de Oficinas y Espacios de Trabajo", "PRY-101", "CLP", "Gasto de oficina mensual"
+            '2026-09-23', 'PRY-101', 150000, 'IVA_19',
+            28500, 178500, 'CLP', 'No', '', 'BORRADOR',
+            'Proveedor Test Ltda.', '76.543.210-3',
+            'Región Metropolitana de Santiago', 'Santiago', '', 178500,
         ])
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
     return SimpleUploadedFile("gastos_carga.xlsx", buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
 
 
 # ==============================================================================
@@ -780,7 +794,10 @@ class TestTier2BoundaryAndCornerCases(BaseE2EAcceptanceTestCase):
         """Tier 2: Excel import with an unknown/invalid RUT aborts atomically with zero expenses created."""
         from expenses.services.excel_service import import_expenses_from_excel
         bad_excel = create_mock_excel(rows=[
-            ["99.999.999-9", "2026-09-23", 100000, "IVA_19", "Arriendo de Oficinas y Espacios de Trabajo", "PRY-101", "CLP", "RUT inexistente"]
+            ['2026-09-23', 'PRY-101', 100000, 'IVA_19',
+             19000, 119000, 'CLP', 'No', '', 'BORRADOR',
+             'Proveedor Fantasma S.A.', '99.999.999-9',
+             '', '', '', 119000]
         ])
         initial_count = Expense.objects.count()
         success_count, errors = import_expenses_from_excel(bad_excel, self.admin)
@@ -992,12 +1009,15 @@ class TestTier4RealWorldWorkflows(BaseE2EAcceptanceTestCase):
         """Tier 4 Workflow: Import Excel expenses -> view in accounts payable."""
         from expenses.services.excel_service import import_expenses_from_excel
         excel_file = create_mock_excel(rows=[
-            [self.vendor.rut, "2026-09-23", 200000, "IVA_19", self.cat_office.name, self.project.code, "CLP", "Suministro Técnico Faena"]
+            ['2026-09-23', self.project.code, 200000, 'IVA_19',
+             38000, 238000, 'CLP', 'No', '', 'BORRADOR',
+             self.vendor.name, self.vendor.rut,
+             'Región Metropolitana de Santiago', 'Santiago', '', 238000]
         ])
         count, errors = import_expenses_from_excel(excel_file, self.admin)
         self.assertEqual(count, 1)
 
-        created_expense = Expense.objects.filter(description="Suministro Técnico Faena").first()
+        created_expense = Expense.objects.filter(project=self.project).order_by('-created_at').first()
         self.assertIsNotNone(created_expense)
 
         # Check accounts payable view
