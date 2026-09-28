@@ -1110,7 +1110,6 @@ def export_expenses_excel(request):
     return response
 
 @login_required
-@role_required('Administrador', 'Administrador Finanzas')
 def import_expenses_excel(request):
     if request.method == 'POST' and request.FILES.get('excel_file'):
         file = request.FILES['excel_file']
