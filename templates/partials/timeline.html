@@ -1,0 +1,10 @@
+{% if timeline %}
+<section class="ui-card process-timeline" aria-labelledby="timeline-title">
+  <div class="ui-card__header"><h2 id="timeline-title" class="ui-card__title">Historial del proceso</h2></div>
+  <ol class="timeline-list">
+  {% for event in timeline %}
+    <li><span class="timeline-marker" aria-hidden="true"></span><div><strong>{{ event.action }}</strong><p>{{ event.description }}</p><small>{{ event.timestamp|date:'d/m/Y H:i' }} · {{ event.user.username|default:'Sistema' }}</small></div></li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}

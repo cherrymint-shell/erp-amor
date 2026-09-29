@@ -132,3 +132,28 @@ class ThreeWayMatchForm(forms.ModelForm):
             if net + tax != total:
                 raise forms.ValidationError("El Monto Total debe ser igual a la suma del Monto Neto y el Monto IVA.")
         return cleaned_data
+
+class PurchaseLineForm(forms.Form):
+    description = forms.CharField(label='Descripción', max_length=255)
+    quantity = forms.DecimalField(label='Cantidad', max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+    unit_price = forms.DecimalField(label='Precio neto unitario', max_digits=12, decimal_places=2, min_value=0)
+    catalog_item = forms.ModelChoiceField(label='Catálogo (opcional)', queryset=ItemCatalog.objects.filter(is_active=True), required=False)
+
+PurchaseLineFormSet = forms.formset_factory(PurchaseLineForm, extra=1, min_num=1, validate_min=True, max_num=200, validate_max=True, can_delete=True)
+
+
+def purchase_lines(request):
+    from django.http import QueryDict
+    data = request.POST if request.method == 'POST' else None
+    # Keep compatibility with existing clients using array field names.
+    if data is not None and 'lines-TOTAL_FORMS' not in data:
+        data = data.copy()
+        descriptions = request.POST.getlist('item_desc[]')
+        data['lines-TOTAL_FORMS'] = str(len(descriptions))
+        data['lines-INITIAL_FORMS'] = '0'
+        fields = {'description': 'item_desc[]', 'quantity': 'item_qty[]', 'unit_price': 'item_price[]', 'catalog_item': 'item_catalog_id[]'}
+        for field, legacy in fields.items():
+            values = request.POST.getlist(legacy)
+            for i in range(len(descriptions)):
+                data[f'lines-{i}-{field}'] = values[i] if i < len(values) else ''
+    return PurchaseLineFormSet(data, prefix='lines')

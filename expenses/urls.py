@@ -9,6 +9,16 @@ urlpatterns = [
     path('diccionario/', taxonomy_dictionary, name='taxonomy_dictionary'),
     
     path('', views.dashboard, name='dashboard'),
+    path('buscar/', views.global_search, name='global_search'),
+    path('preferencias/', views.workspace_preferences, name='workspace_preferences'),
+    path('vistas-guardadas/nueva/', views.saved_view_create, name='saved_view_create'),
+    path('vistas-guardadas/<int:pk>/predeterminada/', views.saved_view_default, name='saved_view_default'),
+    path('vistas-guardadas/<int:pk>/eliminar/', views.saved_view_delete, name='saved_view_delete'),
+    path('pendientes/', views.work_inbox, name='work_inbox'),
+    path('pendientes/<int:pk>/leer/', views.work_notification_read, name='work_notification_read'),
+    path('pendientes/<int:pk>/resolver/', views.work_notification_resolve, name='work_notification_resolve'),
+    path('pendientes/leer-todas/', views.work_notifications_read_all, name='work_notifications_read_all'),
+    path('pendientes/accion-masiva/', views.work_notifications_bulk, name='work_notifications_bulk'),
     path('api/dashboard/data/', views.dashboard_data, name='dashboard_data'),
     path('gastos/', views.ExpenseListView.as_view(), name='expense_list'),
     path('gastos/nuevo/', views.ExpenseCreateView.as_view(), name='expense_create'),
@@ -49,18 +59,22 @@ urlpatterns = [
     path('gestion/proyectos/nuevo/', views.project_create, name='project_create'),
     path('gestion/proyectos/<int:pk>/editar/', views.project_edit, name='project_edit'),
     path('gestion/proyectos/<int:pk>/eliminar/', views.project_delete, name='project_delete'),
+    path('gestion/proyectos/<int:pk>/restaurar/', views.project_restore, name='project_restore'),
     
     path('gestion/categorias/nuevo/', views.category_create, name='category_create'),
     path('gestion/categorias/<int:pk>/editar/', views.category_edit, name='category_edit'),
     path('gestion/categorias/<int:pk>/eliminar/', views.category_delete, name='category_delete'),
+    path('gestion/categorias/<int:pk>/restaurar/', views.category_restore, name='category_restore'),
     
     path('gestion/proveedores/nuevo/', views.vendor_create, name='vendor_create'),
     path('gestion/proveedores/<int:pk>/editar/', views.vendor_edit, name='vendor_edit'),
     path('gestion/proveedores/<int:pk>/eliminar/', views.vendor_delete, name='vendor_delete'),
+    path('gestion/proveedores/<int:pk>/restaurar/', views.vendor_restore, name='vendor_restore'),
     
     path('gestion/responsables/nuevo/', views.responsable_create, name='responsable_create'),
     path('gestion/responsables/<int:pk>/editar/', views.responsable_edit, name='responsable_edit'),
     path('gestion/responsables/<int:pk>/eliminar/', views.responsable_delete, name='responsable_delete'),
+    path('gestion/responsables/<int:pk>/restaurar/', views.responsable_restore, name='responsable_restore'),
     
     # SII AJAX Endpoints
     path('api/sii/validate-rut/', views.api_sii_validate_rut, name='api_sii_validate_rut'),

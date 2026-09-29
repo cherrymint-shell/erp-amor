@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+{% include 'partials/page_header.html' with header_id='search-title' heading='Búsqueda global' description='Resultados limitados por tus permisos y responsabilidades.' icon='search' %}
+<form class="filter-panel" method="get" role="search">
+  <div class="filter-field"><label for="workspace-search">Buscar en el ERP</label><input id="workspace-search" class="form-control" type="search" name="q" value="{{ query }}" minlength="2" required autofocus></div>
+  <div class="filter-actions"><button class="btn-primary" type="submit">Buscar</button></div>
+</form>
+{% if query and result_groups %}
+  <div class="search-groups">
+  {% for group in result_groups %}
+    <section class="ui-card search-group" aria-labelledby="search-group-{{ forloop.counter }}">
+      <div class="ui-card__header"><h2 id="search-group-{{ forloop.counter }}" class="ui-card__title">{{ group.label }}</h2><span class="status status--neutral">{{ group.items|length }} resultados</span></div>
+      <div class="search-results">
+      {% for item in group.items %}<a class="search-result" href="{{ item.url }}"><span><strong>{{ item.title }}</strong><small>{{ item.subtitle|truncatechars:120 }}</small></span><span class="status status--info">{{ item.meta }}</span></a>{% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+  </div>
+{% elif query %}
+  {% include 'partials/empty_state.html' with heading='Sin resultados' description='Prueba con un folio, código, RUT, nombre o descripción diferente.' icon='search-x' card=True %}
+{% else %}
+  {% include 'partials/empty_state.html' with heading='Busca en todo el ERP' description='Ingresa al menos dos caracteres. Solo aparecerá información que puedes consultar.' icon='search' card=True %}
+{% endif %}
+{% endblock %}

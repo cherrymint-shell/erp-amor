@@ -44,12 +44,14 @@ class SIIService:
     @classmethod
     def _call_api(cls, endpoint: str, data: dict) -> Optional[dict]:
         """Tries to call external Tax API. Supports Docker and Localhost networking."""
+        if not getattr(settings, 'TAX_API_ENABLED', True):
+            return None
         for base_url in [TAX_API_URL, TAX_API_URL_LOCAL]:
             try:
                 response = requests.post(f"{base_url}{endpoint}", json=data, timeout=2.0)
                 if response.status_code == 200:
                     return response.json()
-            except (requests.ConnectionError, requests.Timeout):
+            except (requests.RequestException, ValueError):
                 continue
         return None
 
@@ -116,18 +118,14 @@ class SIIService:
                 'bank': vendor.bank or '',
                 'account_type': vendor.account_type or '',
                 'account_number': vendor.account_number or '',
-                'source': 'ERP_DB'
+                'source': 'ERP_DB', 'found': True
             }
 
         return {
-            'valid': True,
-            'rut': formatted_rut,
-            'name': f"CONTRIBUYENTE SII {formatted_rut}",
-            'business_line': "Servicios de Ingeniería, Tecnología y Consultoría I+D+i",
-            'bank': "",
-            'account_type': "",
-            'account_number': "",
-            'source': 'SII_API'
+            'valid': True, 'rut': formatted_rut, 'name': '', 'business_line': '',
+            'bank': '', 'account_type': '', 'account_number': '',
+            'source': 'NOT_FOUND', 'found': False,
+            'message': 'RUT válido. Sin información del contribuyente en el ERP; completa los datos manualmente.'
         }
 
     @classmethod
@@ -157,6 +155,7 @@ class SIIService:
                     'tax_rate_percent': iva_percent_val,
                     'tax_amount': Decimal(str(api_res['iva'])),
                     'total_amount': Decimal(str(api_res['monto_bruto'])),
+                    'source': 'API_EXTERNAL',
                     'description': f"Afecto a IVA ({api_res.get('tasa_iva_porcentaje', str(iva_percent_val)+'%')}) - Vía API Externa"
                 }
             
@@ -169,6 +168,7 @@ class SIIService:
                 'tax_rate_percent': iva_percent_val,
                 'tax_amount': tax_amount,
                 'total_amount': total_amount,
+                'source': 'LOCAL_CALCULATION',
                 'description': f'Afecto a IVA ({iva_percent_val:g}%)'
             }
             
@@ -183,6 +183,7 @@ class SIIService:
                     'tax_rate_percent': tasa_porcentaje,
                     'tax_amount': Decimal(str(api_res.get('retencion', 0))),
                     'total_amount': Decimal(str(api_res.get('monto_bruto', net_float))),
+                    'source': 'API_EXTERNAL',
                     'description': f'Retención Honorarios ({tasa_porcentaje}%) - Vía API Externa'
                 }
                 
@@ -199,6 +200,7 @@ class SIIService:
                 'tax_rate_percent': Decimal('15.25'),
                 'tax_amount': tax_amount,
                 'total_amount': bruto_amount,
+                'source': 'LOCAL_CALCULATION',
                 'description': 'Retención Boleta de Honorarios 15.25%'
             }
         else:
@@ -208,6 +210,7 @@ class SIIService:
                 'tax_rate_percent': Decimal('0'),
                 'tax_amount': Decimal('0'),
                 'total_amount': net_amount_clp,
+                'source': 'LOCAL_CALCULATION',
                 'description': 'Exento de Impuestos'
             }
 
@@ -219,6 +222,7 @@ class SIIService:
         """
         api_res = cls._call_api("/api/f29/simular", f29_data)
         if api_res:
+            api_res['source'] = 'API_EXTERNAL'
             return api_res
         
         # Fallback local simplificado si la API no está disponible
@@ -240,7 +244,8 @@ class SIIService:
             "total_retenciones_honorarios": float(retenciones),
             "total_a_pagar": float(iva_pagar + ppm + retenciones),
             "remanente_siguiente_mes": float(max(Decimal('0'), credito - debito)),
-            "nota": "Simulación local de respaldo. API no disponible."
+            "nota": "Simulación local de respaldo. API no disponible.",
+            "source": "LOCAL_CALCULATION",
         }
 
     @staticmethod

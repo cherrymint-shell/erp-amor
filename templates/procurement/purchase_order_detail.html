@@ -1,13 +1,9 @@
-{% extends 'base.html' %}
-{% block title %}Orden de Compra - Vista en construcción{% endblock %}
-
-{% block content %}
-<section class="page-view active">
-    <div class="view-header" style="margin-bottom: 2rem;">
-        <h2 style="margin:0; color:var(--efintel-petroleum); font-size:1.5rem;">Orden de Compra</h2>
-    </div>
-    <div class="data-card" style="padding: 2rem; text-align: center;">
-        <p>Vista en construcción</p>
-    </div>
-</section>
+{% extends 'base.html' %}{% load humanize %}{% block content %}
+<div class="view-header"><div class="view-title"><h2>Orden de compra {{ po.code }}</h2><p>{{ po.vendor }} · {{ po.project }}</p></div><a class="btn-secondary" href="{% url 'procurement:purchase_order_list' %}">Volver a órdenes</a></div>
+<div class="data-card detail-card"><span class="badge badge-blue">{{ po.get_status_display }}</span><p>Emisión: {{ po.issue_date|date:'d/m/Y' }} · Entrega: {{ po.expected_delivery_date|date:'d/m/Y'|default:'Sin fecha' }}</p><p>{{ po.payment_terms }} · {{ po.delivery_address }}</p>{{ po.notes|linebreaks }}</div>
+<div class="data-card"><table><thead><tr><th>Descripción</th><th>Cantidad</th><th>Precio neto CLP</th><th>Subtotal CLP</th></tr></thead><tbody>{% for item in po.items.all %}<tr><td>{{ item.description }}</td><td>{{ item.quantity }}</td><td class="amount-cell">{{ item.unit_price_net|intcomma }}</td><td class="amount-cell">{{ item.subtotal_net|intcomma }}</td></tr>{% empty %}<tr><td colspan="4" class="empty-state">No hay ítems registrados.</td></tr>{% endfor %}</tbody></table><div class="detail-total">Neto: ${{ po.net_amount_clp|intcomma }} · Impuesto: ${{ po.tax_amount_clp|intcomma }}<br><strong>Total: ${{ po.total_amount_clp|intcomma }} CLP</strong></div></div>
+<div class="detail-actions">{% if po.status == 'EMITIDA' or po.status == 'ENVIADA_PROVEEDOR' or po.status == 'RECEPCION_PARCIAL' %}<a class="btn-primary" href="{% url 'procurement:goods_receipt_for_po' po.pk %}">Registrar recepción</a>{% endif %}{% if erp_finance and po.status != 'CANCELADA' %}<a class="btn-secondary" href="{% url 'procurement:three_way_match_create' %}?po_id={{ po.pk }}">Conciliar factura</a>{% endif %}</div>
+<div class="data-card detail-card"><h3>Recepciones</h3>{% for receipt in po.receipts.all %}<p>{{ receipt.code }} · {{ receipt.receipt_date }} · {% if receipt.technical_conformity %}Conforme{% else %}Observada{% endif %}</p>{% empty %}<p>Aún no se registran recepciones.</p>{% endfor %}</div>
+{% include 'partials/procurement_trace.html' %}
+{% include 'partials/timeline.html' %}
 {% endblock %}

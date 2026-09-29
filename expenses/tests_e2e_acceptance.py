@@ -336,12 +336,11 @@ class TestR1MultiEvidenceAndPreviewModal(BaseE2EAcceptanceTestCase):
         self.assertTrue(base_template_path.exists(), "templates/base.html must exist")
         content = base_template_path.read_text(encoding='utf-8')
         
-        self.assertIn('evidencePreviewModal', content, "base.html must include evidencePreviewModal element")
-        self.assertIn('previewDocument', content, "base.html must define previewDocument JavaScript handler")
-        self.assertTrue(
-            '<object' in content and 'iframe' in content,
-            "previewDocument modal must embed <object> and <iframe> for PDF rendering"
-        )
+        self.assertIn('evidence-dialog', content, "base.html must include the shared evidence dialog")
+        script = (Path(settings.BASE_DIR) / 'static/js/workspace.js').read_text()
+        self.assertIn('previewDocument', script)
+        self.assertIn("'iframe'", script)
+        self.assertIn('showModal()', script)
 
     def test_tier1_r1_delete_document_endpoint_removes_db_record(self):
         """F5/R1: POST /gastos/documento/<id>/eliminar/ removes Document record from database."""
@@ -558,12 +557,9 @@ class TestR3TaxonomyDictionaryAndActiveSpecialists(BaseE2EAcceptanceTestCase):
 
     def test_tier1_r3_base_navigation_contains_link_to_diccionario(self):
         """F11/R3: base.html navigation bar must include link to /diccionario/."""
-        base_template_path = Path(settings.BASE_DIR) / 'templates' / 'base.html'
-        content = base_template_path.read_text(encoding='utf-8')
-        self.assertTrue(
-            '/diccionario/' in content or 'taxonomy_dictionary' in content,
-            "templates/base.html navigation bar must contain link to /diccionario/"
-        )
+        self.client.force_login(self.admin)
+        response = self.client.get('/gastos/')
+        self.assertContains(response, 'href="/diccionario/"')
 
     def test_tier1_r3_candidate_list_contains_especialistas_activos_label(self):
         """F12/R3: /talento/especialistas/ KPI cards must display 'ESPECIALISTAS ACTIVOS'."""
@@ -626,6 +622,21 @@ class TestR3TaxonomyDictionaryAndActiveSpecialists(BaseE2EAcceptanceTestCase):
             Expense.objects.filter(vendor=self.vendor, description__icontains="oficina").exists(),
             "Expense must be created in DB from Excel file"
         )
+
+    def test_tier1_r3_expense_excel_import_accepts_project_name(self):
+        from expenses.services.excel_service import import_expenses_from_excel
+        excel_file = create_mock_excel(rows=[[
+            '2026-09-23', self.project.name, 150000, 'IVA_19',
+            28500, 178500, 'CLP', 'No', '', 'BORRADOR',
+            'Proveedor Test Ltda.', '76.543.210-3',
+            'Región Metropolitana de Santiago', 'Santiago', '', 178500,
+        ]])
+
+        count, errors = import_expenses_from_excel(excel_file, self.admin)
+
+        self.assertEqual(errors, [])
+        self.assertEqual(count, 1)
+        self.assertTrue(Expense.objects.filter(project=self.project, description__icontains=self.project.name).exists())
 
     def test_tier1_r3_download_excel_template_endpoint_returns_xlsx(self):
         """F13/R3: GET /plantilla-excel/ returns a valid .xlsx template file."""
@@ -796,7 +807,7 @@ class TestTier2BoundaryAndCornerCases(BaseE2EAcceptanceTestCase):
         bad_excel = create_mock_excel(rows=[
             ['2026-09-23', 'PRY-101', 100000, 'IVA_19',
              19000, 119000, 'CLP', 'No', '', 'BORRADOR',
-             'Proveedor Fantasma S.A.', '99.999.999-9',
+             'Proveedor Fantasma S.A.', '99.999.999-8',
              '', '', '', 119000]
         ])
         initial_count = Expense.objects.count()

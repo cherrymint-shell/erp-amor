@@ -4,23 +4,24 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="file-plus-2" style="color:var(--efintel-blue);"></i> {{ title|default:"Nueva Solicitud / Requisición de Compra" }}</h2>
+      <h2><i data-lucide="file-plus-2" class="tu-611edbc9"></i> {{ title|default:"Nueva Solicitud / Requisición de Compra" }}</h2>
       <p>Formulario de requerimiento de insumos o servicios con centro de costos e imputación a proyecto I+D+i.</p>
     </div>
     <div>
-      <a href="{% url 'procurement:requisition_list' %}" class="btn-primary" style="background:var(--efintel-gray); text-decoration:none;">
-        <i data-lucide="arrow-left" style="width:16px;"></i> Volver
+      <a href="{% url 'procurement:requisition_list' %}" class="btn-primary tu-a26010c7" >
+        <i data-lucide="arrow-left" class="tu-3a0ec1f5"></i> Volver
       </a>
     </div>
   </div>
 
-  <div class="data-card" style="max-width:800px; margin:0 auto; padding:2rem;">
+  <div class="data-card tu-3c8b4745" >
     <form method="post" class="modern-form">
       {% csrf_token %}
       {% include "partials/_form_grid.html" %}
-      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
-        <a href="{% url 'procurement:requisition_list' %}" class="btn-secondary" style="text-decoration:none;">Cancelar</a>
-        <button type="submit" class="btn-primary"><i data-lucide="send" style="width:16px;"></i> Enviar Requisición a Aprobación</button>
+{% include "procurement/line_items.html" %}
+      <div class="tu-f7035170">
+        <a href="{% url 'procurement:requisition_list' %}" class="btn-secondary tu-4edeb9e7" >Cancelar</a>
+        <button type="submit" class="btn-primary"><i data-lucide="send" class="tu-3a0ec1f5"></i> Enviar Requisición a Aprobación</button>
       </div>
     </form>
   </div>

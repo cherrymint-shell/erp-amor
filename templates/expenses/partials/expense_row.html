@@ -1,34 +1,35 @@
-{% load humanize %}
+{% load humanize erp %}
+{% can_elevate request.user expense as can_elevate_expense %}
 <tr id="expense-{{ expense.id }}" class="fade-in">
-    <td style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--efintel-gray);">{{ expense.expense_code|truncatechars:12 }}</td>
-    <td style="font-size:0.8rem; font-weight: 600;">{{ expense.date|date:"d/m/Y" }}</td>
+    <td class="tu-96b68341">{{ expense.expense_code|truncatechars:12 }}</td>
+    <td class="tu-bcdfd29b">{{ expense.date|date:"d/m/Y" }}</td>
     <td>
-        <span class="project-tag" {% if expense.project.type == 'GASTO_OPERACIONAL_OVERHEAD' %}style="background:#e2e8f0; color:#475569;"{% endif %}>
+        <span class="project-tag tu-85c151d7" {% if expense.project.type == 'GASTO_OPERACIONAL_OVERHEAD' %}{% endif %}>
             {{ expense.project.code }}
         </span>
     </td>
-    <td style="font-weight:600; color:var(--efintel-dark); font-size: 0.85rem;">
+    <td class="tu-47ec0bd4">
         {{ expense.description|truncatechars:40 }}<br>
-        <span style="font-size:0.65rem; color:var(--efintel-gray);">{{ expense.responsible_person.username|default:expense.user.username }}</span>
+        <span class="tu-571f5a93">{{ expense.responsible_person.username|default:expense.user.username }}</span>
         {% if expense.documents.all %}
-        <div style="margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.2rem;">
+        <div class="tu-3f827fe4">
             {% for doc in expense.documents.all %}
-            <div style="display:inline-flex; align-items:center; gap:0.3rem;" id="doc-badge-{{ doc.id }}">
-                <a href="javascript:void(0);" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;" title="Ver Evidencia">
+            <div  id="doc-badge-{{ doc.id }}" class="tu-e62bee88">
+                <a href="javascript:void(0);" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})"  title="Ver Evidencia" class="tu-3d813d8f">
                     {% if doc.is_pdf or ".pdf" in doc.file.name|lower %}
-                        <i data-lucide="file-text" style="width:11px; color:#ef4444;"></i>
+                        <i data-lucide="file-text" class="tu-1903d485"></i>
                     {% else %}
-                        <i data-lucide="eye" style="width:11px;"></i>
+                        <i data-lucide="eye" class="tu-f97cd01f"></i>
                     {% endif %}
                     {{ doc.title|default:doc.file.name|truncatechars:20 }}
                 </a>
-                <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-gray);" title="Descargar">
-                    <i data-lucide="download" style="width:10px;"></i>
+                <a href="{{ doc.file.url }}" target="_blank"  title="Descargar" class="tu-571f5a93">
+                    <i data-lucide="download" class="tu-67b65a00"></i>
                 </a>
                 {% if expense.approval_status != 'SOLICITADO_FINANZAS' and expense.approval_status != 'LIBERADO_PAGADO' %}
-                    {% if request.user.groups.all.0.name == 'Administrador' or request.user.is_superuser or expense.user == request.user %}
-                    <a href="javascript:void(0);" onclick="deleteEvidenceInRow(event, {{ doc.id }}, this)" style="font-size:0.65rem; color:var(--efintel-danger); text-decoration:none;" title="Eliminar evidencia">
-                        <i data-lucide="trash-2" style="width:10px;"></i>
+                    {% if erp_admin or request.user.is_superuser or expense.user == request.user %}
+                    <a href="javascript:void(0);" onclick="deleteEvidenceInRow(event, {{ doc.id }}, this)"  title="Eliminar evidencia" class="tu-a1fb36ad">
+                        <i data-lucide="trash-2" class="tu-67b65a00"></i>
                     </a>
                     {% endif %}
                 {% endif %}
@@ -39,43 +40,43 @@
     </td>
     <td class="amount-cell">
         <div>${{ expense.amount_clp|floatformat:"0"|intcomma }} CLP</div>
-        <div style="font-size:0.68rem; color:var(--efintel-gray); font-family:var(--font-mono);">${{ expense.amount_usd|floatformat:"2"|intcomma }} USD</div>
+        <div class="tu-2bbfedd3">${{ expense.amount_usd|floatformat:"2"|intcomma }} USD</div>
     </td>
     <td>
         {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
-            <span class="badge badge-amber"><i data-lucide="clock" style="width:12px;"></i> En Revisión</span>
+            <span class="badge badge-amber"><i data-lucide="clock" class="tu-9916d481"></i> En Revisión</span>
         {% elif expense.approval_status == 'SOLICITADO_FINANZAS' %}
-            <span class="badge badge-blue"><i data-lucide="send" style="width:12px;"></i> Solicitado Finanzas</span>
+            <span class="badge badge-blue"><i data-lucide="send" class="tu-9916d481"></i> Solicitado Finanzas</span>
         {% elif expense.approval_status == 'LIBERADO_PAGADO' %}
-            <span class="badge badge-emerald"><i data-lucide="check-check" style="width:12px;"></i> Pagado</span>
+            <span class="badge badge-emerald"><i data-lucide="check-check" class="tu-9916d481"></i> Pagado</span>
         {% else %}
-            <span class="badge badge-red"><i data-lucide="x-circle" style="width:12px;"></i> Rechazado</span>
+            <span class="badge badge-red"><i data-lucide="x-circle" class="tu-9916d481"></i> Rechazado</span>
         {% endif %}
     </td>
     <td>
-        <div style="display: flex; gap: 0.3rem;">
-            {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
-                <a href="{% url 'approve_expense' expense.id 'solicitar' %}" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background: var(--efintel-blue);" title="Elevar a Finanzas"><i data-lucide="arrow-right"></i></a>
+        <div class="tu-2a36287c">
+            {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' and can_elevate_expense %}
+                <form method="post" action="{% url 'approve_expense' expense.id 'solicitar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-primary tu-00b602e6"  title="Elevar a Finanzas"><i data-lucide="arrow-right"></i></button></form>
             {% endif %}
             
-            {% if expense.approval_status == 'SOLICITADO_FINANZAS' and 'Administrador Finanzas' in request.user.groups.all.0.name or request.user.is_superuser %}
-                <a href="{% url 'approve_expense' expense.id 'pagar' %}" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background: var(--efintel-success);" title="Liberar Pago"><i data-lucide="check"></i></a>
-                <a href="{% url 'approve_expense' expense.id 'rechazar' %}" class="btn-danger" style="padding:0.3rem; font-size:0.65rem;" title="Rechazar"><i data-lucide="x"></i></a>
+            {% if expense.approval_status == 'SOLICITADO_FINANZAS' and erp_finance %}
+                <form method="post" action="{% url 'approve_expense' expense.id 'pagar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-primary tu-9d8665a5"  title="Liberar Pago"><i data-lucide="check"></i></button></form>
+                <form method="post" action="{% url 'approve_expense' expense.id 'rechazar' %}" class="inline-action">{% csrf_token %}<input name="reason" required aria-label="Motivo del rechazo" placeholder="Motivo" class="tu-80ffd295"><button type="submit" class="btn-danger tu-a65263b6"  title="Rechazar"><i data-lucide="x"></i></button></form>
             {% endif %}
 
             {% if expense.approval_status != 'SOLICITADO_FINANZAS' and expense.approval_status != 'LIBERADO_PAGADO' %}
-                {% if request.user.groups.all.0.name == 'Administrador' or request.user.is_superuser or expense.user == request.user %}
-                    <a href="/gastos/{{ expense.id }}/editar/" class="btn-secondary" style="padding: 0.3rem; background: var(--efintel-light); color: var(--efintel-petroleum);" title="Editar"><i data-lucide="pencil" style="width:14px;"></i></a>
+                {% if erp_admin or request.user.is_superuser or expense.user == request.user %}
+                    <a href="/gastos/{{ expense.id }}/editar/" class="btn-secondary tu-c871c51a"  title="Editar"><i data-lucide="pencil" class="tu-99d755a0"></i></a>
                 {% endif %}
                 
-                {% if request.user.groups.all.0.name == 'Administrador' or request.user.is_superuser %}
-                    <form method="post" action="/gastos/{{ expense.id }}/eliminar/" style="display:inline;">
+                {% if erp_admin or request.user.is_superuser %}
+                    <form method="post" action="/gastos/{{ expense.id }}/eliminar/" class="tu-0cd28ce9">
                         {% csrf_token %}
-                        <button type="submit" class="btn-danger" style="padding: 0.3rem;" onclick="return confirm('¿Seguro que desea eliminar esta erogación? Esta acción quedará en el Log de Auditoría.');" title="Eliminar"><i data-lucide="trash-2" style="width:14px;"></i></button>
+                        <button type="submit" class="btn-danger tu-90f9e266"  onclick="return confirm('¿Seguro que desea eliminar esta erogación? Esta acción quedará en el Log de Auditoría.');" title="Eliminar"><i data-lucide="trash-2" class="tu-99d755a0"></i></button>
                     </form>
                 {% endif %}
             {% else %}
-                <span style="font-size:0.75rem; color:var(--efintel-gray); padding: 0.3rem;" title="Comprobante Bloqueado"><i data-lucide="lock" style="width:14px;"></i></span>
+                <span  title="Comprobante Bloqueado" class="tu-0c68e645"><i data-lucide="lock" class="tu-99d755a0"></i></span>
             {% endif %}
         </div>
     </td>

@@ -100,6 +100,9 @@ class SpecialistCandidate(models.Model):
 
     @property
     def latest_evaluation(self):
+        cached = getattr(self, '_prefetched_objects_cache', {}).get('evaluations')
+        if cached is not None:
+            return next(iter(cached), None)
         return self.evaluations.order_by('-evaluation_date', '-created_at').first()
 
     class Meta:

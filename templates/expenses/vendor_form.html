@@ -1,101 +1,108 @@
 {% extends 'base.html' %}
 
 {% block content %}
-    <div class="form-container" style="max-width: 800px; margin: 0 auto;">
-        <div class="data-card" style="padding: 2.5rem; background: white; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+    <div class="form-container tu-6b0c1363" >
+        <div class="data-card tu-5308c3cc" >
             
             <!-- Banner Requerimiento 6: Plan de mitigación de errores para registro de proveedores -->
-            <div id="draft-alert-banner" style="display:none; margin-bottom:1.5rem; background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #2563eb; padding:1rem; border-radius:6px;">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div id="draft-alert-banner" class="tu-fb484e12">
+                <div class="tu-41f999b3">
                     <div>
-                        <strong style="color:#1e40af; font-size:0.9rem;">Borrador Detectado en Almacenamiento Local (Autosave Mitigación)</strong>
-                        <p style="margin:0.25rem 0 0 0; color:#1e3a8a; font-size:0.8rem;">Se detectaron datos no guardados de una sesión anterior. ¿Desea restaurarlos?</p>
+                        <strong class="tu-fc2c4572">Borrador Detectado en Almacenamiento Local (Autosave Mitigación)</strong>
+                        <p class="tu-31ad2fe7">Se detectaron datos no guardados de una sesión anterior. ¿Desea restaurarlos?</p>
                     </div>
-                    <div style="display:flex; gap:0.5rem;">
-                        <button type="button" onclick="restoreVendorDraft()" class="btn-primary" style="padding:0.3rem 0.8rem; font-size:0.8rem; background:#2563eb;">Restaurar</button>
-                        <button type="button" onclick="discardVendorDraft()" class="btn-secondary" style="padding:0.3rem 0.8rem; font-size:0.8rem;">Descartar</button>
+                    <div class="tu-d1b4842b">
+                        <button type="button" onclick="restoreVendorDraft()" class="btn-primary tu-fba95d3c" >Restaurar</button>
+                        <button type="button" onclick="discardVendorDraft()" class="btn-secondary tu-5e730d15" >Descartar</button>
                     </div>
                 </div>
             </div>
 
-            <h2 style="color: var(--efintel-petroleum); margin-bottom: 2rem; border-bottom: 2px solid var(--efintel-light); padding-bottom: 1rem; display: flex; align-items: center; justify-content:space-between;">
-                <span style="display:flex; align-items:center; gap:0.5rem;">
+            <h2 class="tu-c707e56f">
+                <span class="tu-1dfbba89">
                     <i data-lucide="{% if form.instance.pk %}edit-3{% else %}plus-circle{% endif %}"></i> 
                     {% if form.instance.pk %}Editar Proveedor{% else %}Nuevo Proveedor (Registro Seguro){% endif %}
                 </span>
-                <span class="badge badge-emerald" style="font-size:0.75rem;"><i data-lucide="shield-check" style="width:12px;"></i> Autosave / Anti-Pérdida Activo</span>
+                <span class="badge badge-emerald tu-07bbf13a" ><i data-lucide="shield-check" class="tu-9916d481"></i> Autosave / Anti-Pérdida Activo</span>
             </h2>
 
             <form method="post" id="vendor-form">
                 {% csrf_token %}
                 
-                <h3 style="margin-bottom: 1rem; color: var(--efintel-dark); font-size: 1rem;">Información General</h3>
+                <h3 class="tu-daf8d79c">Información General</h3>
                 
-                <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="tu-46419520">
                     <div class="form-group">
-                        <label for="{{ form.rut.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">RUT Proveedor</label>
-                        <div style="display:flex; gap:0.3rem;">
+                        <label for="{{ form.rut.id_for_label }}" class="tu-0069ca42">RUT Proveedor</label>
+                        <div class="tu-ae0dab2f">
                             {{ form.rut }}
-                            <button type="button" onclick="consultarSIIVendor()" class="btn-outline" style="padding:0.4rem 0.7rem; font-size:0.75rem; white-space:nowrap; background:#f0f9ff; border-color:#7dd3fc; color:#0369a1;" title="Validar y autocompletar con la API del SII">
-                                <i data-lucide="search" style="width:12px;"></i> Consultar SII
+                            <button type="button" onclick="consultarSIIVendor()" class="btn-outline tu-1f0ba2be"  title="Validar y autocompletar con la API del SII">
+                                <i data-lucide="search" class="tu-9916d481"></i> Consultar SII
                             </button>
                         </div>
-                        <span id="sii-status-text" style="font-size:0.7rem; color:var(--efintel-gray); margin-top:0.25rem; display:block;"></span>
-                        {% if form.rut.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.rut.errors }}</div>{% endif %}
+                        <span id="sii-status-text" class="tu-d244648a"></span>
+                        {% if form.rut.errors %}<div class="tu-2604139c">{{ form.rut.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.name.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Razón Social / Nombre</label>
+                        <label for="{{ form.name.id_for_label }}" class="tu-0069ca42">Razón Social / Nombre</label>
                         {{ form.name }}
-                        {% if form.name.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.name.errors }}</div>{% endif %}
+                        {% if form.name.errors %}<div class="tu-2604139c">{{ form.name.errors }}</div>{% endif %}
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 2rem;">
-                    <label for="{{ form.business_line.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Giro Comercial</label>
+                <div class="form-group tu-008a31c6" >
+                    <label for="{{ form.business_line.id_for_label }}" class="tu-0069ca42">Giro Comercial</label>
                     {{ form.business_line }}
-                    {% if form.business_line.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.business_line.errors }}</div>{% endif %}
+                    {% if form.business_line.errors %}<div class="tu-2604139c">{{ form.business_line.errors }}</div>{% endif %}
                 </div>
 
-                <h3 style="margin-top: 2.5rem; margin-bottom: 1rem; color: var(--efintel-dark); font-size: 1rem; border-top: 1px solid var(--efintel-light); padding-top: 1.5rem;">Datos Bancarios y Facturación</h3>
+                <div class="form-group tu-f0b24eea" >
+                    <label for="{{ form.needs_review.id_for_label }}" class="tu-41e03167">
+                        {{ form.needs_review }} Pendiente de revisión humana
+                    </label>
+                    {% if form.needs_review.errors %}<div class="tu-3cb8fe59">{{ form.needs_review.errors }}</div>{% endif %}
+                </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <h3 class="tu-0e48ca38">Datos Bancarios y Facturación</h3>
+
+                <div class="tu-f061012c">
                     <div class="form-group">
-                        <label for="{{ form.bank.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Banco</label>
+                        <label for="{{ form.bank.id_for_label }}" class="tu-0069ca42">Banco</label>
                         {{ form.bank }}
-                        {% if form.bank.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.bank.errors }}</div>{% endif %}
+                        {% if form.bank.errors %}<div class="tu-2604139c">{{ form.bank.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.account_type.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Tipo de Cuenta</label>
+                        <label for="{{ form.account_type.id_for_label }}" class="tu-0069ca42">Tipo de Cuenta</label>
                         {{ form.account_type }}
-                        {% if form.account_type.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.account_type.errors }}</div>{% endif %}
+                        {% if form.account_type.errors %}<div class="tu-2604139c">{{ form.account_type.errors }}</div>{% endif %}
                     </div>
                 </div>
                 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="tu-f061012c">
                     <div class="form-group">
-                        <label for="{{ form.account_number.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Número de Cuenta</label>
+                        <label for="{{ form.account_number.id_for_label }}" class="tu-0069ca42">Número de Cuenta</label>
                         {{ form.account_number }}
-                        {% if form.account_number.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.account_number.errors }}</div>{% endif %}
+                        {% if form.account_number.errors %}<div class="tu-2604139c">{{ form.account_number.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.email.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Correo de Pago/Facturación</label>
+                        <label for="{{ form.email.id_for_label }}" class="tu-0069ca42">Correo de Pago/Facturación</label>
                         {{ form.email }}
-                        {% if form.email.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.email.errors }}</div>{% endif %}
+                        {% if form.email.errors %}<div class="tu-2604139c">{{ form.email.errors }}</div>{% endif %}
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 2rem; width: 50%;">
-                    <label for="{{ form.payment_terms.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Plazo de Pago (Días)</label>
+                <div class="form-group tu-a87ac278" >
+                    <label for="{{ form.payment_terms.id_for_label }}" class="tu-0069ca42">Plazo de Pago (Días)</label>
                     {{ form.payment_terms }}
-                    {% if form.payment_terms.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.payment_terms.errors }}</div>{% endif %}
+                    {% if form.payment_terms.errors %}<div class="tu-2604139c">{{ form.payment_terms.errors }}</div>{% endif %}
                 </div>
 
-                <div style="display: flex; gap: 1rem; padding-top: 1.5rem; border-top: 1px solid var(--efintel-light);">
-                    <button type="submit" class="btn-primary" style="padding: 0.6rem 2rem; font-size: 0.9rem; background:var(--efintel-blue);">Guardar Proveedor</button>
-                    <a href="{% url 'gestion_panel' %}" class="btn-secondary" style="padding: 0.6rem 2rem; font-size: 0.9rem; text-decoration: none;">Cancelar</a>
+                <div class="tu-ac227cda">
+                    <button type="submit" class="btn-primary tu-13dcbed0" >Guardar Proveedor</button>
+                    <a href="{% url 'gestion_panel' %}" class="btn-secondary tu-91362776" >Cancelar</a>
                 </div>
             </form>
         </div>
@@ -116,7 +123,7 @@
             const elements = vendorForm.querySelectorAll('input, select, textarea');
             elements.forEach(el => {
                 if (el.name && el.name !== 'csrfmiddlewaretoken') {
-                    formData[el.name] = el.value;
+                    formData[el.name] = el.type === 'checkbox' ? el.checked : el.value;
                 }
             });
             localStorage.setItem(DRAFT_KEY, JSON.stringify(formData));
@@ -128,7 +135,7 @@
                 try {
                     const data = JSON.parse(saved);
                     // Verify if saved data has actual input content
-                    const hasValues = Object.values(data).some(v => v && v.trim() !== '');
+                    const hasValues = Object.values(data).some(v => typeof v === 'boolean' ? v : v && v.trim() !== '');
                     if (hasValues && draftBanner) {
                         draftBanner.style.display = 'block';
                     }
@@ -142,7 +149,10 @@
                 const data = JSON.parse(saved);
                 Object.keys(data).forEach(key => {
                     const el = vendorForm.querySelector(`[name="${key}"]`);
-                    if (el) el.value = data[key];
+                    if (el) {
+                        if (el.type === 'checkbox') el.checked = Boolean(data[key]);
+                        else el.value = data[key];
+                    }
                 });
                 if (draftBanner) draftBanner.style.display = 'none';
             }
@@ -184,9 +194,9 @@
                         rutInput.value = data.rut;
                         const nameInput = document.getElementById('{{ form.name.id_for_label }}');
                         const girosInput = document.getElementById('{{ form.business_line.id_for_label }}');
-                        if (nameInput && (!nameInput.value || data.source === 'SII_API')) nameInput.value = data.name;
+                        if (nameInput && !nameInput.value && data.found) nameInput.value = data.name;
                         if (girosInput && !girosInput.value) girosInput.value = data.business_line;
-                        statusText.textContent = `✓ RUT Validador SII OK (${data.source})`;
+                        statusText.textContent = data.message || 'RUT válido · Información registrada en el ERP';
                         statusText.style.color = '#16a34a';
                         saveDraft();
                     } else {

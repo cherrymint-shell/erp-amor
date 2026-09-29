@@ -1,0 +1,13 @@
+<header class="page-header"{% if header_id %} aria-labelledby="{{ header_id }}"{% endif %}>
+  <div>
+    <h1 class="page-header__title"{% if header_id %} id="{{ header_id }}"{% endif %}>
+      {% if icon %}<i data-lucide="{{ icon }}" aria-hidden="true"></i>{% endif %}{{ heading }}
+    </h1>
+    {% if description %}<p class="page-header__description">{{ description }}</p>{% endif %}
+  </div>
+  {% if action_url and action_label %}
+  <div class="page-actions">
+    <a class="btn-primary" href="{{ action_url }}">{% if action_icon %}<i data-lucide="{{ action_icon }}" aria-hidden="true"></i>{% endif %}{{ action_label }}</a>
+  </div>
+  {% endif %}
+</header>

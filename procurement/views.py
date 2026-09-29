@@ -1,4 +1,5 @@
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import redirect, get_object_or_404
+from expenses.ui import render
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse, HttpResponse
@@ -18,6 +19,17 @@ from .forms import (
 )
 from .services.matching import ThreeWayMatchingEngine
 from expenses.models import Project, Vendor, Category
+from expenses.services.audit import audit_timeline, record_state_transition
+from django.db import transaction
+from django.core.exceptions import PermissionDenied
+from django.views.decorators.http import require_POST
+from expenses.decorators import role_required
+from expenses.permissions import is_admin, is_finance, can_manage_project, visible_requisitions, visible_purchase_orders
+from .forms import purchase_lines
+from uuid import uuid4
+
+def document_code(prefix):
+    return f"{prefix}-{date.today().year}-{uuid4().hex[:12]}"
 
 # ----------------- CATALOG VIEWS -----------------
 @login_required
@@ -31,7 +43,7 @@ def catalog_list(request):
     if cat_id:
         items = items.filter(category_id=cat_id)
         
-    categories = Category.objects.all()
+    categories = Category.objects.filter(is_active=True)
     return render(request, 'procurement/catalog_list.html', {
         'items': items,
         'categories': categories,
@@ -40,6 +52,7 @@ def catalog_list(request):
     })
 
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def catalog_create(request):
     if request.method == 'POST':
         form = ItemCatalogForm(request.POST)
@@ -52,6 +65,7 @@ def catalog_create(request):
     return render(request, 'procurement/catalog_form.html', {'form': form, 'title': 'Nuevo Ítem de Catálogo'})
 
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def catalog_edit(request, pk):
     item = get_object_or_404(ItemCatalog, pk=pk)
     if request.method == 'POST':
@@ -68,7 +82,10 @@ def catalog_edit(request, pk):
 # ----------------- REQUISITION VIEWS -----------------
 @login_required
 def requisition_list(request):
-    requisitions = PurchaseRequisition.objects.select_related('requester', 'project', 'approved_by').all().order_by('-created_at')
+    requisitions = visible_requisitions(
+        request.user,
+        PurchaseRequisition.objects.select_related('requester', 'project', 'approved_by'),
+    ).order_by('-created_at')
     
     status_filter = request.GET.get('status')
     if status_filter:
@@ -80,35 +97,27 @@ def requisition_list(request):
     })
 
 @login_required
+@transaction.atomic
 def requisition_create(request):
+    lines = purchase_lines(request)
     if request.method == 'POST':
         form = PurchaseRequisitionForm(request.POST)
-        if form.is_valid():
+        if form.is_valid() and lines.is_valid():
             req = form.save(commit=False)
             req.requester = request.user
             
             # Generate code REQ-2026-XXXX
-            count = PurchaseRequisition.objects.count() + 1
-            req.code = f"REQ-2026-{count:04d}"
+            req.code = document_code('REQ')
             req.status = RequisitionStatusEnum.SOLICITADA
             req.save()
             
             # Process dynamic items submitted
-            item_descs = request.POST.getlist('item_desc[]')
-            item_qtys = request.POST.getlist('item_qty[]')
-            item_prices = request.POST.getlist('item_price[]')
-            item_catalog_ids = request.POST.getlist('item_catalog_id[]')
-            
             total_est = Decimal('0')
-            for i in range(len(item_descs)):
-                desc = item_descs[i].strip()
-                if not desc:
+            for line in lines.cleaned_data:
+                if not line or line.get('DELETE'):
                     continue
-                qty = Decimal(item_qtys[i] or '1')
-                price = Decimal(item_prices[i] or '0')
-                cat_id = item_catalog_ids[i] if i < len(item_catalog_ids) and item_catalog_ids[i] else None
-                
-                cat_obj = ItemCatalog.objects.filter(id=cat_id).first() if cat_id else None
+                desc, qty, price = line['description'], line['quantity'], line['unit_price']
+                cat_obj = line.get('catalog_item')
                 subtotal = qty * price
                 total_est += subtotal
                 
@@ -132,20 +141,52 @@ def requisition_create(request):
     catalog_items = ItemCatalog.objects.filter(is_active=True).order_by('code')
     return render(request, 'procurement/requisition_form.html', {
         'form': form,
-        'catalog_items': catalog_items
+        'catalog_items': catalog_items, 'lines': lines
     })
 
 @login_required
 def requisition_detail(request, pk):
-    req = get_object_or_404(PurchaseRequisition.objects.select_related('requester', 'project', 'approved_by'), pk=pk)
-    return render(request, 'procurement/requisition_detail.html', {'req': req})
+    req = get_object_or_404(visible_requisitions(
+        request.user,
+        PurchaseRequisition.objects.select_related('requester', 'project', 'approved_by'),
+    ), pk=pk)
+    purchase_order = req.purchase_orders.select_related('requisition').prefetch_related('receipts', 'expenses', 'items').first()
+    process_trace = []
+    quantity_summary = None
+    if purchase_order:
+        from .services.traceability import purchase_quantity_summary, purchase_trace
+        process_trace = purchase_trace(purchase_order)
+        quantity_summary = purchase_quantity_summary(purchase_order)
+    return render(request, 'procurement/requisition_detail.html', {
+        'req': req, 'vendors': Vendor.objects.filter(is_active=True),
+        'can_approve_tech': is_admin(request.user) or (req.project_id and can_manage_project(request.user, req.project)),
+        'timeline': audit_timeline('PurchaseRequisition', req.code),
+        'process_trace': process_trace, 'quantity_summary': quantity_summary,
+    })
 
 @login_required
+@transaction.atomic
+@require_POST
 def requisition_action(request, pk, action):
-    req = get_object_or_404(PurchaseRequisition, pk=pk)
+    req = get_object_or_404(PurchaseRequisition.objects.select_for_update(), pk=pk)
+    technical = is_admin(request.user) or (req.project_id and can_manage_project(request.user, req.project))
+    finance = is_finance(request.user)
+    expected = {'approve_tech': [RequisitionStatusEnum.SOLICITADA],
+                'approve_finance': [RequisitionStatusEnum.APROBADA_TECNICA],
+                'convert_po': [RequisitionStatusEnum.APROBADA_FINANZAS],
+                'reject': [RequisitionStatusEnum.SOLICITADA, RequisitionStatusEnum.APROBADA_TECNICA]}
+    allowed = technical if action == 'approve_tech' else (technical or finance if action == 'reject' else finance)
+    if not allowed:
+        raise PermissionDenied
+    if action not in expected or req.status not in expected[action]:
+        messages.error(request, 'La solicitud cambió de estado o esta acción ya fue realizada.')
+        return redirect('procurement:requisition_detail', pk=pk)
+    old_status = req.status
     if request.method == 'POST':
         if action == 'approve_tech':
             req.status = RequisitionStatusEnum.APROBADA_TECNICA
+            req.technical_approved_by = request.user
+            req.technical_approved_at = timezone.now()
             messages.success(request, f"Requisición {req.code} aprobada técnicamente.")
         elif action == 'approve_finance':
             req.status = RequisitionStatusEnum.APROBADA_FINANZAS
@@ -158,8 +199,7 @@ def requisition_action(request, pk, action):
             messages.warning(request, f"Requisición {req.code} rechazada.")
         elif action == 'convert_po':
             # Create PO directly
-            count = PurchaseOrder.objects.count() + 1
-            po_code = f"OC-2026-{count:04d}"
+            po_code = document_code('OC')
             
             # Default vendor: from first catalog item or first available
             vendor = None
@@ -167,7 +207,10 @@ def requisition_action(request, pk, action):
             if first_item and first_item.catalog_item and first_item.catalog_item.preferred_vendor:
                 vendor = first_item.catalog_item.preferred_vendor
             else:
-                vendor = Vendor.objects.first()
+                vendor = Vendor.objects.filter(pk=request.POST.get('vendor')).first() if request.POST.get('vendor', '').isdigit() else None
+            if vendor is None:
+                messages.error(request, 'Selecciona un proveedor para emitir la orden.')
+                return redirect('procurement:requisition_detail', pk=pk)
                 
             po = PurchaseOrder.objects.create(
                 code=po_code,
@@ -197,18 +240,38 @@ def requisition_action(request, pk, action):
                 
             req.status = RequisitionStatusEnum.CONVERTIDA_OC
             req.save(update_fields=['status'])
+            record_state_transition(
+                request.user, 'PurchaseRequisition', req.code, 'CONVERT_TO_PO',
+                old_status, req.status, f'Orden de Compra generada: {po.code}',
+            )
+            record_state_transition(
+                request.user, 'PurchaseOrder', po.code, 'ISSUE_PURCHASE_ORDER',
+                '', po.status, f'Emitida desde requisición {req.code}.',
+            )
             
             messages.success(request, f"Se generó exitosamente la Orden de Compra {po.code} a partir de la requisición.")
             return redirect('procurement:purchase_order_detail', pk=po.pk)
 
         req.save()
+        record_state_transition(
+            request.user,
+            'PurchaseRequisition',
+            req.code,
+            {'approve_tech': 'APPROVE_TECHNICAL', 'approve_finance': 'APPROVE_FINANCE', 'reject': 'REJECT'}[action],
+            old_status,
+            req.status,
+            req.rejection_reason if action == 'reject' else '',
+        )
     return redirect('procurement:requisition_detail', pk=pk)
 
 
 # ----------------- PURCHASE ORDER VIEWS -----------------
 @login_required
 def purchase_order_list(request):
-    orders = PurchaseOrder.objects.select_related('vendor', 'project', 'issuer').all().order_by('-issue_date', '-created_at')
+    orders = visible_purchase_orders(
+        request.user,
+        PurchaseOrder.objects.select_related('vendor', 'project', 'issuer'),
+    ).order_by('-issue_date', '-created_at')
     status_filter = request.GET.get('status')
     if status_filter:
         orders = orders.filter(status=status_filter)
@@ -227,32 +290,25 @@ def purchase_order_list(request):
     })
 
 @login_required
+@transaction.atomic
+@role_required('Administrador', 'Administrador Finanzas')
 def purchase_order_create(request):
+    lines = purchase_lines(request)
     if request.method == 'POST':
         form = PurchaseOrderForm(request.POST)
-        if form.is_valid():
+        if form.is_valid() and lines.is_valid():
             po = form.save(commit=False)
             po.issuer = request.user
-            count = PurchaseOrder.objects.count() + 1
-            po.code = f"OC-2026-{count:04d}"
+            po.code = document_code('OC')
             po.save()
             
             # Items
-            item_descs = request.POST.getlist('item_desc[]')
-            item_qtys = request.POST.getlist('item_qty[]')
-            item_prices = request.POST.getlist('item_price[]')
-            item_catalog_ids = request.POST.getlist('item_catalog_id[]')
-            
             neto_total = Decimal('0')
-            for i in range(len(item_descs)):
-                desc = item_descs[i].strip()
-                if not desc:
+            for line in lines.cleaned_data:
+                if not line or line.get('DELETE'):
                     continue
-                qty = Decimal(item_qtys[i] or '1')
-                price = Decimal(item_prices[i] or '0')
-                cat_id = item_catalog_ids[i] if i < len(item_catalog_ids) and item_catalog_ids[i] else None
-                
-                cat_obj = ItemCatalog.objects.filter(id=cat_id).first() if cat_id else None
+                desc, qty, price = line['description'], line['quantity'], line['unit_price']
+                cat_obj = line.get('catalog_item')
                 subtotal = qty * price
                 neto_total += subtotal
                 
@@ -278,36 +334,58 @@ def purchase_order_create(request):
     catalog_items = ItemCatalog.objects.filter(is_active=True).order_by('code')
     return render(request, 'procurement/purchase_order_form.html', {
         'form': form,
-        'catalog_items': catalog_items
+        'catalog_items': catalog_items, 'lines': lines
     })
 
 @login_required
 def purchase_order_detail(request, pk):
-    po = get_object_or_404(PurchaseOrder.objects.select_related('vendor', 'project', 'issuer', 'requisition'), pk=pk)
-    return render(request, 'procurement/purchase_order_detail.html', {'po': po})
+    po = get_object_or_404(visible_purchase_orders(
+        request.user,
+        PurchaseOrder.objects.select_related('vendor', 'project', 'issuer', 'requisition'),
+    ), pk=pk)
+    from .services.traceability import purchase_quantity_summary, purchase_trace
+    return render(request, 'procurement/purchase_order_detail.html', {
+        'po': po, 'timeline': audit_timeline('PurchaseOrder', po.code),
+        'process_trace': purchase_trace(po),
+        'quantity_summary': purchase_quantity_summary(po),
+    })
 
 
 # ----------------- GOODS RECEIPT VIEWS -----------------
 @login_required
+@transaction.atomic
 def goods_receipt_create(request, po_pk=None):
     initial = {'receipt_date': date.today()}
     if po_pk:
-        po = get_object_or_404(PurchaseOrder, pk=po_pk)
+        po = get_object_or_404(visible_purchase_orders(request.user, PurchaseOrder.objects.all()), pk=po_pk)
+        if not (is_finance(request.user) or can_manage_project(request.user, po.project)):
+            raise PermissionDenied
         initial['purchase_order'] = po
 
     if request.method == 'POST':
         form = GoodsReceiptForm(request.POST)
         if form.is_valid():
             gr = form.save(commit=False)
+            po = PurchaseOrder.objects.select_for_update().get(pk=gr.purchase_order_id)
+            if not (is_finance(request.user) or can_manage_project(request.user, po.project)):
+                raise PermissionDenied
+            if po.status not in (PurchaseOrderStatusEnum.EMITIDA, PurchaseOrderStatusEnum.ENVIADA_PROVEEDOR, PurchaseOrderStatusEnum.RECEPCION_PARCIAL):
+                form.add_error('purchase_order', 'Esta orden no admite otra recepción.')
+                return render(request, 'procurement/goods_receipt_form.html', {'form': form})
+            gr.purchase_order = po
             gr.received_by = request.user
-            count = GoodsReceipt.objects.count() + 1
-            gr.code = f"REC-2026-{count:04d}"
+            gr.code = document_code('REC')
             gr.save()
             
             # Update PO status to reception
             po = gr.purchase_order
+            old_status = po.status
             po.status = PurchaseOrderStatusEnum.RECEPCION_TOTAL if gr.technical_conformity else PurchaseOrderStatusEnum.RECEPCION_PARCIAL
             po.save(update_fields=['status'])
+            record_state_transition(
+                request.user, 'PurchaseOrder', po.code, 'RECORD_GOODS_RECEIPT',
+                old_status, po.status, f'Recepción {gr.code}.',
+            )
             
             messages.success(request, f"Acta de Recepción {gr.code} registrada conforme para la OC {po.code}.")
             return redirect('procurement:purchase_order_detail', pk=po.pk)
@@ -318,6 +396,7 @@ def goods_receipt_create(request, po_pk=None):
 
 # ----------------- 3-WAY MATCHING VIEWS -----------------
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def three_way_match_list(request):
     matches = ThreeWayMatch.objects.select_related('purchase_order', 'goods_receipt', 'matched_by', 'purchase_order__vendor').all().order_by('-created_at')
     
@@ -331,6 +410,8 @@ def three_way_match_list(request):
     })
 
 @login_required
+@transaction.atomic
+@role_required('Administrador', 'Administrador Finanzas')
 def three_way_match_create(request):
     po_id = request.GET.get('po_id') or request.POST.get('purchase_order')
     po = get_object_or_404(PurchaseOrder, pk=po_id) if po_id else None
@@ -339,6 +420,13 @@ def three_way_match_create(request):
         form = ThreeWayMatchForm(request.POST)
         if form.is_valid():
             match = form.save(commit=False)
+            match.purchase_order = PurchaseOrder.objects.select_for_update().get(pk=match.purchase_order_id)
+            if ThreeWayMatch.objects.filter(purchase_order=match.purchase_order, dte_invoice_number=match.dte_invoice_number).exists():
+                form.add_error('dte_invoice_number', 'Esta factura ya fue conciliada para la orden.')
+                return render(request, 'procurement/three_way_match_form.html', {'form': form, 'po': po})
+            if match.purchase_order.status == PurchaseOrderStatusEnum.CANCELADA:
+                form.add_error('purchase_order', 'La orden está cancelada.')
+                return render(request, 'procurement/three_way_match_form.html', {'form': form, 'po': po})
             match.matched_by = request.user
             match.matched_at = timezone.now()
             
@@ -352,12 +440,22 @@ def three_way_match_create(request):
             )
             
             match.price_difference_clp = eval_result['price_difference']
+            old_match_status = match.match_status
             match.match_status = eval_result['status']
             match.save()
+            record_state_transition(
+                request.user, 'ThreeWayMatch', match.pk, 'RECONCILE_INVOICE',
+                old_match_status, match.match_status, match.resolution_notes,
+            )
             
             if eval_result['is_match']:
+                old_po_status = match.purchase_order.status
                 match.purchase_order.status = PurchaseOrderStatusEnum.CONCILIADA_MATCH
                 match.purchase_order.save(update_fields=['status'])
+                record_state_transition(
+                    request.user, 'PurchaseOrder', match.purchase_order.code, 'RECONCILE_PURCHASE_ORDER',
+                    old_po_status, match.purchase_order.status, f'Factura {match.dte_invoice_number} conciliada.',
+                )
                 messages.success(request, f"¡3-Way Match Exitoso! {eval_result['message']}")
             else:
                 messages.warning(request, f"Alerta 3-Way Match: {eval_result['message']}")

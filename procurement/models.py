@@ -71,6 +71,7 @@ class ItemCatalog(models.Model):
 
 
 class PurchaseRequisition(models.Model):
+    history = HistoricalRecords()
     """
     Requisición Interna de Compra (REQ-2026-XXXX).
     Inicia el flujo de abastecimiento y aprobación técnica/financiera.
@@ -87,6 +88,8 @@ class PurchaseRequisition(models.Model):
     
     approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_requisitions', verbose_name="Aprobado por")
     approved_at = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de Aprobación")
+    technical_approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='technically_approved_requisitions', verbose_name="Aprobado técnicamente por")
+    technical_approved_at = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de aprobación técnica")
     rejection_reason = models.TextField(blank=True, verbose_name="Motivo de Rechazo")
     
     total_estimated_clp = models.DecimalField(max_digits=15, decimal_places=2, default=0, verbose_name="Total Estimado Neto (CLP)")

@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from simple_history.models import HistoricalRecords
 from decimal import Decimal
 import uuid
 
@@ -106,6 +107,7 @@ class SalarySlip(models.Model):
     Calcula desglose analítico de Haberes Imponibles/No Imponibles, Descuentos Legales,
     Impuesto Único de Segunda Categoría SII y Aportes Patronales (SIS, Mutual, AFC).
     """
+    history = HistoricalRecords()
     slip_uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     employee = models.ForeignKey(EmployeeProfile, on_delete=models.PROTECT, related_name='salary_slips', verbose_name="Colaborador")
     
@@ -152,6 +154,7 @@ class SalarySlip(models.Model):
     status = models.CharField(max_length=30, choices=SalarySlipStatusEnum.choices, default=SalarySlipStatusEnum.BORRADOR, verbose_name="Estado de Liquidación")
     digital_signature_hash = models.CharField(max_length=128, blank=True, verbose_name="Hash de Firma Digital (SHA-256)")
     signed_at = models.DateTimeField(null=True, blank=True, verbose_name="Fecha y Hora de Firma")
+    signed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='signed_salary_slips', verbose_name="Firmada por")
     notes = models.TextField(blank=True, verbose_name="Observaciones")
     
     created_at = models.DateTimeField(auto_now_add=True)

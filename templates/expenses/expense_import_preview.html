@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% if job.status == 'QUEUED' or job.status == 'RUNNING' %}<meta http-equiv="refresh" content="4">{% endif %}
+<section class="tu-d0e52250">
+    <header class="tu-7999f23d">
+        <div>
+            <h2 class="tu-4a66e812">Vista previa de importación</h2>
+            <p class="tu-5dca4e74">Estado: {{ job.get_status_display }}</p>
+        </div>
+        <a class="btn-secondary" href="{% url 'expense_list' %}">Volver a gastos</a>
+    </header>
+
+    <dl class="tu-c5586fd4">
+        <div><dt>Filas del archivo</dt><dd>{{ job.row_count }}</dd></div>
+        <div><dt>Listas para registrar</dt><dd>{{ ready_rows }}</dd></div>
+        <div><dt>Registrables con revisión</dt><dd>{{ job.review_rows }}</dd></div>
+        <div><dt>Bloqueadas</dt><dd>{{ blocked_rows }}</dd></div>
+        {% if job.status == 'SUCCEEDED' %}<div><dt>Importadas</dt><dd>{{ job.imported_count }}</dd></div>{% endif %}
+    </dl>
+
+    {% if job.errors %}
+        <div class="tu-0d80b6af">
+            <h3 class="tu-1da9facb">Filas que requieren corrección</h3>
+            <a class="btn-secondary" href="{% url 'expense_import_error_report' job.pk %}">Descargar errores XLSX</a>
+        </div>
+        <div class="tu-d0698c48">
+            <table class="tu-f3b3f2e4">
+                <thead><tr><th class="tu-4c12561c">Fila</th><th class="tu-4c12561c">Detalle</th></tr></thead>
+                <tbody>
+                    {% for error in job.errors %}
+                        <tr class="tu-c0474728">
+                            <td class="tu-0d8d64ff">{{ error.row|default:'Archivo' }}</td>
+                            <td class="tu-0d8d64ff">{{ error.message }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if job.status == 'FAILED' and can_retry %}
+            <p>El archivo original sigue disponible. Puedes reintentar sin volver a cargarlo; no se importaron filas parcialmente.</p>
+            <form method="post" action="{% url 'expense_import_confirm' job.pk %}">
+                {% csrf_token %}
+                <button class="btn-primary" type="submit">Reintentar importación</button>
+            </form>
+        {% else %}
+            <p>Corrige el archivo y vuelve a cargarlo. No se importan filas parcialmente.</p>
+        {% endif %}
+    {% elif job.status == 'PREVIEWED' %}
+        <p>La validación no encontró errores. {% if job.review_rows %}Se importarán {{ job.review_rows }} fila{{ job.review_rows|pluralize }} marcadas para completar o revisar.{% endif %} Confirma para guardar todas las filas en una sola transacción.</p>
+        <form method="post" action="{% url 'expense_import_confirm' job.pk %}">
+            {% csrf_token %}
+            <button class="btn-primary" type="submit">Confirmar importación</button>
+        </form>
+    {% elif job.status == 'SUCCEEDED' %}
+        <p>La importación terminó correctamente.</p>
+    {% elif job.status == 'QUEUED' or job.status == 'RUNNING' %}
+        <p>La importación se está procesando. Esta vista se actualizará automáticamente.</p>
+    {% elif job.status == 'FAILED' %}
+        <p>No se pudo iniciar o completar la importación. Puedes volver a cargar el archivo.</p>
+    {% endif %}
+</section>
+{% endblock %}

@@ -63,7 +63,7 @@ flowchart TB
     end
 
     subgraph ExternalSystems[Sistemas Externos y Cloud Services]
-        SII[API SII Chile\nServicio de Impuestos Internos\nValidación DTE 33 / RUT / F29]
+        SII[Servicio tributario interno\nValidación RUT y cálculos referenciales\nSin consulta oficial al SII]
         SUPA_DB[(Supabase PostgreSQL\nBase de Datos Relacional\nConnection Pooler)]
         SUPA_S3[Supabase S3 Storage\nAlmacenamiento de Evidencias\nPDF / Comprobantes JPG-PNG]
         PORTAINER[Portainer / Docker Engine\nOrquestación y Despliegue]
@@ -76,7 +76,7 @@ flowchart TB
     U_Rend -->|Rendiciones, Gastos, Bitácora Vehículo y Evidencias| ERP
     U_Talent -->|Evaluación 7D, Clasificación y Cartera Especialistas| ERP
 
-    ERP -->|Consultas Fiscales y Validación DTE| SII
+    ERP -->|Cálculos tributarios internos| SII
     ERP -->|Persistencia Transaccional SQL| SUPA_DB
     ERP -->|Carga / Descarga de Evidencias Seguras| SUPA_S3
     TRAEFIK -->|Enrutamiento HTTPS / WSS Seguro| ERP
@@ -114,7 +114,7 @@ flowchart TB
         end
 
         subgraph SidecarService[Contenedor tax-api]
-            TaxAPI[Tax API Sidecar\nFastAPI :8000\nMicroservicio Tributario SII]
+            TaxAPI[Tax API Sidecar\nFastAPI :8000\nServicio tributario interno]
         end
     end
 
@@ -182,7 +182,7 @@ flowchart TB
 
     subgraph CrossCutting_Services[Servicios Transversales y Middleware]
         Excel_Service[excel_service.py\nImportador/Exportador pandas & openpyxl\nErogaciones y Especialistas]
-        SII_Service[sii.py / tax_api\nValidación RUT Módulo 11, DTE 33, F29]
+        SII_Service[sii.py / tax_api\nValidación RUT y simulación F29\ncon origen explícito]
         Audit_Middleware[Middleware: RequestLoggingMiddleware,\nAxesMiddleware, HistoryRequestMiddleware]
         Storages_Service[Storage Backend: boto3 S3Boto3Storage\nNormalización Nombres Evidencias]
     end
@@ -273,7 +273,9 @@ sequenceDiagram
 - **Control de Acceso Anti-Brute-Force**: Integración de `django-axes` bloqueando IPs tras 5 intentos fallidos con un enfriamiento de 1 hora.
 
 ### Integridad
-- **Trazabilidad Inmutable**: `HistoricalRecords` (`django-simple-history`) mantiene un historial inmutable de cambios en `Project`, `Expense` y `PurchaseOrder`.
+- **Trazabilidad**: `HistoricalRecords` mantiene versiones de `Project`, `Expense`, `PurchaseOrder`, `PurchaseRequisition` y `SalarySlip`; `AuditLog` registra actor, transición, estado previo/nuevo y motivo para aprobaciones y firmas.
+- **Importación Excel**: La vista previa no persiste gastos; la confirmación encola Celery, revalida y guarda todas las filas en una transacción. Los trabajos y errores se guardan por usuario; las exportaciones sobre 500 filas también usan Celery.
+- **Presupuesto de proyecto**: El gasto real suma pagos netos en CLP; el comprometido corresponde al saldo neto de órdenes no canceladas, descontando gastos pagados vinculados a la OC. La exposición combina ambos importes; nómina queda excluida sin asignación a proyecto.
 - **Validación Estricta de Balances**:
   - En `Expense.clean()`: comprobación de consistencia matemática entre montos netos, IVA, impuesto específico y total.
   - En `PayrollCentralizationEntry`: verificación automática de `total_debit == total_credit`.
@@ -281,5 +283,5 @@ sequenceDiagram
 
 ### Disponibilidad
 - **Arquitectura de Contenedores con Autorrecuperación**: Configuración de `restart: unless-stopped` en todos los servicios de Docker Compose.
-- **Health Checks Activos**: Docker Healthchecks en el contenedor web (`curl -f http://localhost:8000/login/`) y en Redis (`redis-cli ping`).
+- **Health Checks Activos**: `/health/ready/` verifica DB y Redis sin exponer errores internos; Docker comprueba ese endpoint y Redis tiene un healthcheck propio. Celery mantiene su comprobación de worker.
 - **Aislamiento de Cargas**: Los procesos pesados de cómputo y reportería no consumen recursos del servidor web ASGI, ya que se ejecutan en el contenedor independiente `erp-celery`.

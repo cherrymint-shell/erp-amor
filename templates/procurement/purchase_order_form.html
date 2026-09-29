@@ -4,46 +4,49 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="file-check-2" style="color:var(--efintel-blue);"></i> Generar Orden de Compra (OC)</h2>
+      <h2><i data-lucide="file-check-2" class="tu-611edbc9"></i> Generar Orden de Compra (OC)</h2>
       <p>Emisión oficial de Orden de Compra formal para envío a proveedor y conciliación 3-Way Match.</p>
     </div>
     <div>
-      <a href="{% url 'procurement:purchase_order_list' %}" class="btn-primary" style="background:var(--efintel-gray); text-decoration:none;">
-        <i data-lucide="arrow-left" style="width:16px;"></i> Volver
+      <a href="{% url 'procurement:purchase_order_list' %}" class="btn-primary tu-a26010c7" >
+        <i data-lucide="arrow-left" class="tu-3a0ec1f5"></i> Volver
       </a>
     </div>
   </div>
 
-  <div class="data-card" style="max-width:800px; margin:0 auto; padding:2rem;">
+  <div class="data-card tu-3c8b4745" >
     <form method="post" class="modern-form" x-data="chileRegions()">
       {% csrf_token %}
       {% include "partials/_form_grid.html" %}
+{% include "procurement/line_items.html" %}
 
       <!-- Alpine JS for Region and Comuna injection into delivery_address -->
-      <div style="margin-top: 1rem; padding: 1rem; border: 1px solid var(--border-color); border-radius: 4px;">
-        <label>Asistente de Dirección (Región/Comuna)</label>
-        <div style="display: flex; gap: 1rem; margin-top: 0.5rem;">
-          <select x-model="selectedRegion" @change="updateAddress()" class="form-control" style="flex: 1;">
+      <div class="tu-e3e6be6f">
+        <p class="form-label">Asistente de Dirección (Región/Comuna)</p>
+        <div class="tu-132ae55a">
+          <label for="delivery-region" class="sr-only">Región de entrega</label>
+          <select id="delivery-region" x-model="selectedRegion" @change="updateAddress()" class="form-control tu-ee3d55bf" >
             <option value="">-- Seleccionar Región --</option>
             <template x-for="(communes, region) in regions" :key="region">
               <option :value="region" x-text="region"></option>
             </template>
           </select>
-          <select x-model="selectedComuna" @change="updateAddress()" class="form-control" style="flex: 1;" :disabled="!selectedRegion">
+          <label for="delivery-commune" class="sr-only">Comuna de entrega</label>
+          <select id="delivery-commune" x-model="selectedComuna" @change="updateAddress()" class="form-control tu-ee3d55bf"  :disabled="!selectedRegion">
             <option value="">-- Seleccionar Comuna --</option>
             <template x-for="comuna in getCommunes()" :key="comuna">
               <option :value="comuna" x-text="comuna"></option>
             </template>
           </select>
         </div>
-        <small style="color: var(--text-secondary); display: block; margin-top: 0.5rem;">
+        <small class="tu-2b552bb0">
           Al seleccionar región y comuna, se agregarán automáticamente al campo "Lugar de Entrega".
         </small>
       </div>
 
-      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
-        <a href="{% url 'procurement:purchase_order_list' %}" class="btn-secondary" style="text-decoration:none;">Cancelar</a>
-        <button type="submit" class="btn-primary"><i data-lucide="printer" style="width:16px;"></i> Emitir Orden de Compra</button>
+      <div class="tu-f7035170">
+        <a href="{% url 'procurement:purchase_order_list' %}" class="btn-secondary tu-4edeb9e7" >Cancelar</a>
+        <button type="submit" class="btn-primary"><i data-lucide="printer" class="tu-3a0ec1f5"></i> Emitir Orden de Compra</button>
       </div>
     </form>
   </div>

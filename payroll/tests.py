@@ -19,6 +19,7 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 from django.db import IntegrityError
 from django.utils import timezone
+from expenses.models import AuditLog
 
 from payroll.models import (
     EmployeeProfile,
@@ -664,6 +665,17 @@ class PayrollViewsTestCase(TestCase):
         self.assertTrue(entry.is_balanced)
         self.assertAlmostEqual(entry.total_debit, entry.total_credit, delta=Decimal('1.00'))
 
+    def test_slip_generation_preview_does_not_write(self):
+        response = self.client.post(reverse('payroll:slip_generate'), {
+            'month': '3', 'year': '2026', 'action': 'preview',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['preview']['employee_count'], 2)
+        self.assertGreater(response.context['preview']['net'], Decimal('0'))
+        self.assertEqual(SalarySlip.objects.filter(month=3, year=2026).count(), 0)
+        self.assertFalse(PayrollCentralizationEntry.objects.filter(month=3, year=2026).exists())
+
     def test_slip_generate_view_post_single_employee_with_overtime_and_bonus(self):
         """Verify slip_generate POST for a specific employee applying overtime and bonuses."""
         post_data = {
@@ -742,6 +754,11 @@ class PayrollViewsTestCase(TestCase):
         self.assertNotEqual(slip.digital_signature_hash, "")
         self.assertEqual(len(slip.digital_signature_hash), 64)
         self.assertIsNotNone(slip.signed_at)
+        self.assertEqual(slip.signed_by, self.user)
+        self.assertTrue(AuditLog.objects.filter(
+            entity_name='SalarySlip', entity_id=str(slip.slip_uuid),
+            action='SIGN_PAYSLIP', old_value='EMITIDA', new_value='FIRMADA', user=self.user,
+        ).exists())
 
     def test_centralization_view(self):
         """Verify centralization_view renders properly."""

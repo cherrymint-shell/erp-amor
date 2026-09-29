@@ -5,19 +5,19 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="file-text" style="color:var(--efintel-blue);"></i> Solicitudes y Requisiciones de Compra</h2>
+      <h2><i data-lucide="file-text" class="tu-611edbc9"></i> Solicitudes y Requisiciones de Compra</h2>
       <p>Gestión del flujo de requerimientos de abastecimiento I+D+i y aprobación técnica/financiera.</p>
     </div>
     <div>
-      <a href="{% url 'procurement:requisition_create' %}" class="btn-primary" style="text-decoration:none;">
-        <i data-lucide="plus-circle" style="width:16px;"></i> + Nueva Requisición
+      <a href="{% url 'procurement:requisition_create' %}" class="btn-primary tu-4edeb9e7" >
+        <i data-lucide="plus-circle" class="tu-3a0ec1f5"></i> + Nueva Requisición
       </a>
     </div>
   </div>
 
-  <div class="filter-bar" style="margin-bottom: 1.5rem;">
-    <form method="get" class="d-flex" style="gap: 1rem; align-items: flex-end;">
-      <div class="form-group" style="flex: 1;">
+  <div class="filter-bar tu-f0b24eea" >
+    <form method="get" class="d-flex tu-78022825" >
+      <div class="form-group tu-ee3d55bf" >
         <label for="status">Estado</label>
         <select name="status" id="status" class="form-control">
           <option value="">Todos los Estados</option>
@@ -29,7 +29,7 @@
         </select>
       </div>
       <div class="form-group">
-        <button type="submit" class="btn-primary" style="height: 38px;">Filtrar</button>
+        <button type="submit" class="btn-primary tu-9f2af779" >Filtrar</button>
       </div>
     </form>
   </div>
@@ -58,7 +58,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6" style="text-align:center; padding:2rem; color:var(--text-secondary);">
+          <td colspan="6" class="tu-2353e0b9">
             No hay requisiciones registradas. <a href="{% url 'procurement:requisition_create' %}">Crear la primera</a>.
           </td>
         </tr>

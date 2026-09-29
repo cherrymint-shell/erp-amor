@@ -63,12 +63,19 @@ EFINTEL utiliza un flujo riguroso de tres pasos para garantizar la transparencia
 * **Paso 3: Liberación (Pagado)**
   El equipo de **Finanzas** recibe la solicitud en la bandeja de *Cuentas por Pagar*. Una vez realizada la transferencia bancaria, Finanzas marca el gasto como **Liberado/Pagado**. Esto deduce el costo del presupuesto del proyecto.
 
+### Importar gastos desde Excel
+1. En **Gastos**, selecciona **Importar** y carga el archivo. La vista previa indica filas válidas y errores; todavía no guarda gastos.
+2. Si hay errores, descarga el XLSX de detalle, corrige el archivo y vuelve a cargarlo. La importación no guarda filas parciales.
+3. Si la vista previa está limpia, confirma. La pantalla mostrará el estado del trabajo hasta terminar.
+4. En la columna **Centro de Costos/Proyecto** puedes usar el código, el nombre o un alias administrado en el formulario del proyecto. La columna opcional **Orden de Compra** acepta el código de una OC del mismo proyecto y proveedor.
+5. Si el RUT del proveedor no existe, la confirmación lo crea usando **Proveedor Nombre**. Los RUT con separadores distintos se agrupan como el mismo proveedor. El registro queda marcado como **Pendiente de revisión humana**; revisa su razón social y datos desde **Gestión > Proveedores** antes de consolidarlo o completar información comercial.
+
 ---
 
 ## 4. Módulo de Proyectos
 
 En la sección **Proyectos**, los Directores y Administradores pueden monitorear la salud financiera de las obras:
-- **Resumen Financiero**: Ingresos, Gastos Totales, Saldo Neto y Presupuesto Restante.
+- **Resumen Financiero**: gasto pagado neto, saldo comprometido en órdenes abiertas, exposición y presupuesto restante. Las alertas aparecen al alcanzar el 80% y el 100%.
 - **Fases de Cobro**: Permite establecer hitos (ej. 30% Anticipo, 70% Entrega) para llevar un control del flujo de caja.
 
 ---
@@ -77,6 +84,7 @@ En la sección **Proyectos**, los Directores y Administradores pueden monitorear
 
 Para realizar cruces de información contable, el sistema permite la descarga de datos en formato Excel/CSV:
 - **Matriz de Gastos**: En el menú de Gastos, haga clic en `Exportar CSV` para obtener una sábana completa de datos.
+- **Excel de gastos**: Hasta 500 filas se descarga directamente; exportaciones mayores muestran su estado y habilitan la descarga cuando el worker termina.
 - **Nóminas Bancarias (Solo Finanzas)**: Permite exportar un listado preformateado (RUT, Banco, Cuenta) con todas las deudas pendientes (Paso 2) agrupadas por proveedor, listo para ser cargado en la plataforma del banco.
 
 ---

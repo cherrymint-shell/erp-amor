@@ -1,0 +1,24 @@
+{% if can_save_current_view %}
+<section class="saved-views" aria-label="Vistas guardadas">
+  <div class="saved-views__items">
+    {% for item in saved_views %}
+      <a href="{{ item.target_url }}" class="saved-view{% if item.is_default %} is-default{% endif %}">{{ item.name }}</a>
+      <form method="post" action="{% url 'saved_view_default' item.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="icon-button" aria-label="Usar {{ item.name }} como predeterminada" title="Predeterminada"><i data-lucide="star"></i></button></form>
+      <form method="post" action="{% url 'saved_view_delete' item.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="icon-button" aria-label="Eliminar vista {{ item.name }}" title="Eliminar"><i data-lucide="x"></i></button></form>
+    {% endfor %}
+  </div>
+  <details class="saved-views__create">
+    <summary>Guardar vista actual</summary>
+    <form method="post" action="{% url 'saved_view_create' %}">
+      {% csrf_token %}
+      <input type="hidden" name="route_name" value="{{ current_route_name }}">
+      <input type="hidden" name="query_string" value="{{ current_query_string }}">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <label class="sr-only" for="saved-view-name">Nombre de la vista</label>
+      <input id="saved-view-name" name="name" class="form-control" maxlength="80" required placeholder="Nombre de la vista">
+      <label class="saved-view-default" for="saved-view-default"><input id="saved-view-default" type="checkbox" name="is_default" value="1"> Predeterminada</label>
+      <button type="submit" class="btn-primary">Guardar</button>
+    </form>
+  </details>
+</section>
+{% endif %}

@@ -10,6 +10,31 @@ jobs:
   build-and-test:
     name: Build, Test & Docker Verification
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: efintel_test
+          POSTGRES_USER: efintel
+          POSTGRES_PASSWORD: efintel_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U efintel -d efintel_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      SECRET_KEY: ci-only-secret-key-with-more-than-fifty-characters-efintel
+      DEBUG: "True"
+      TEST_DATABASE_URL: postgresql://efintel:efintel_test@127.0.0.1:5432/efintel_test
+      DATABASE_URL: postgresql://efintel:efintel_test@127.0.0.1:5432/efintel_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      USE_S3: "False"
 
     steps:
     - name: Checkout code
@@ -34,14 +59,14 @@ jobs:
         pip install -r requirements.txt
 
     - name: Django System & Migration Check
-      env:
-        SECRET_KEY: 'test-key-for-ci'
-        DEBUG: 'True'
-        DATABASE_URL: 'sqlite:///:memory:'
-        REDIS_URL: 'redis://localhost:6379/0'
       run: |
-        python manage.py check
-        python manage.py makemigrations --check --dry-run
+        python manage.py check --settings=config.test_settings
+        DEBUG=False ALLOWED_HOSTS=erp.example.invalid CSRF_TRUSTED_ORIGINS=https://erp.example.invalid EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend python manage.py check --deploy --fail-level ERROR
+        python manage.py makemigrations --check --dry-run --settings=config.test_settings
+
+    - name: Run ERP test suite with PostgreSQL and Redis
+      run: |
+        python manage.py test expenses procurement payroll talent --settings=config.test_settings --noinput
 
     - name: Build Docker Image
       run: |
@@ -55,4 +80,3 @@ jobs:
           -e DATABASE_URL="sqlite:///:memory:" \
           -e REDIS_URL="redis://localhost:6379/0" \
           erp-web:ci python manage.py check
-

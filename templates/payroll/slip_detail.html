@@ -1,13 +1,4 @@
-{% extends 'base.html' %}
-{% block title %}Liquidación - Vista en construcción{% endblock %}
-
-{% block content %}
-<section class="page-view active">
-    <div class="view-header" style="margin-bottom: 2rem;">
-        <h2 style="margin:0; color:var(--efintel-petroleum); font-size:1.5rem;">Liquidación</h2>
-    </div>
-    <div class="data-card" style="padding: 2rem; text-align: center;">
-        <p>Vista en construcción</p>
-    </div>
-</section>
-{% endblock %}
+{% extends 'base.html' %}{% load humanize %}{% block content %}
+<div class="view-header"><div class="view-title"><h2>Liquidación · {{ slip.employee.full_name }}</h2><p>{{ slip.employee.rut }} · {{ slip.period_display }}</p></div><a class="btn-secondary" href="{% url 'payroll:slip_list' %}">Volver a liquidaciones</a></div>
+<div class="data-card detail-card"><span class="badge badge-blue">{{ slip.get_status_display }}</span><div class="summary-grid"><div><h3>Haberes</h3><dl><dt>Sueldo base</dt><dd>${{ slip.base_salary|intcomma }}</dd><dt>Horas extra</dt><dd>${{ slip.overtime_amount_50|intcomma }}</dd><dt>Gratificación</dt><dd>${{ slip.legal_gratification|intcomma }}</dd><dt>Total imponible</dt><dd>${{ slip.total_taxable_income|intcomma }}</dd><dt>No imponible</dt><dd>${{ slip.total_non_taxable_income|intcomma }}</dd><dt>Total haberes</dt><dd>${{ slip.total_gross_income|intcomma }}</dd></dl></div><div><h3>Descuentos</h3><dl><dt>AFP</dt><dd>${{ slip.afp_deduction|intcomma }}</dd><dt>Salud</dt><dd>${{ slip.health_deduction|intcomma }}</dd><dt>Cesantía</dt><dd>${{ slip.afc_deduction|intcomma }}</dd><dt>Impuesto</dt><dd>${{ slip.second_category_tax|intcomma }}</dd><dt>Otros</dt><dd>${{ slip.other_deductions|intcomma }}</dd><dt>Total descuentos</dt><dd>${{ slip.total_deductions|intcomma }}</dd></dl></div></div><p class="detail-total"><strong>Líquido a pagar: ${{ slip.net_salary|intcomma }} CLP</strong></p>{% if slip.signed_at %}<p>Firmada: {{ slip.signed_at }}<br><code class="signature">{{ slip.digital_signature_hash }}</code></p>{% endif %}</div>
+{% if slip.status == 'EMITIDA' %}<form method="post" action="{% url 'payroll:slip_sign' slip.pk %}">{% csrf_token %}<button class="btn-primary" type="submit">Firmar liquidación</button></form>{% endif %}{% include 'partials/timeline.html' %}{% endblock %}

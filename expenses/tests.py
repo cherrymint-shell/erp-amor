@@ -445,13 +445,13 @@ class Milestone1EvidenceAndPreviewTestCase(TestCase):
         res_list = self.client.get('/gastos/')
         self.assertEqual(res_list.status_code, 200)
         content_list = res_list.content.decode()
-        self.assertIn('previewModal', content_list)
-        self.assertIn('previewDocument', content_list)
-        self.assertIn('application/pdf', content_list)
+        self.assertIn('id="evidence-dialog"', content_list)
+        self.assertIn('js/workspace.js', content_list)
+        self.assertIn('js/workspace.js', content_list)
 
         res_gestion = self.client.get('/gestion/')
         self.assertEqual(res_gestion.status_code, 200)
         content_gestion = res_gestion.content.decode()
-        self.assertIn('gestionPreviewModal', content_gestion)
+        self.assertIn('id="evidence-dialog"', content_gestion)
         self.assertIn('application/pdf', content_gestion)
 

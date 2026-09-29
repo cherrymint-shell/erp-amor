@@ -1,0 +1,15 @@
+<fieldset class="line-items"><legend>Detalle de bienes o servicios</legend>
+{{ lines.management_form }}{{ lines.non_form_errors }}
+<div id="purchase-lines">{% for line in lines %}<div class="purchase-line">{{ line.as_p }}</div>{% endfor %}</div>
+<template id="empty-purchase-line"><div class="purchase-line">{{ lines.empty_form.as_p }}</div></template>
+<button type="button" class="btn-secondary" id="add-purchase-line">+ Agregar ítem</button>
+</fieldset>
+<script>
+document.getElementById('add-purchase-line').addEventListener('click', () => {
+ const count = document.getElementById('id_lines-TOTAL_FORMS');
+ if (Number(count.value) >= 200) return;
+ const content = document.getElementById('empty-purchase-line').innerHTML.replaceAll('__prefix__', count.value);
+ document.getElementById('purchase-lines').insertAdjacentHTML('beforeend', content);
+ count.value = Number(count.value) + 1;
+});
+</script>

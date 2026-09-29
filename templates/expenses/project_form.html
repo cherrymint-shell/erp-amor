@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 
 {% block content %}
-    <div class="form-container" style="max-width: 800px; margin: 0 auto;">
-        <div class="data-card" style="padding: 2.5rem; background: white; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-            <h2 style="color: var(--efintel-petroleum); margin-bottom: 2rem; border-bottom: 2px solid var(--efintel-light); padding-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+    <div class="form-container tu-6b0c1363" >
+        <div class="data-card tu-5308c3cc" >
+            <h2 class="tu-16ae979d">
                 <i data-lucide="{% if form.instance.pk %}edit-3{% else %}plus-circle{% endif %}"></i> 
                 {% if form.instance.pk %}Editar Proyecto o Centro de Costo{% else %}Nuevo Proyecto o Centro de Costo{% endif %}
             </h2>
@@ -12,96 +12,110 @@
                 {% csrf_token %}
                 
                 <!-- Requerimiento 8: Creación Progresiva Wizard -->
-                <div style="margin-bottom: 2rem; display:flex; justify-content:space-between; background:#f8fafc; padding:1rem; border-radius:6px; border:1px solid #e2e8f0;">
-                    <div style="display:flex; gap:0.5rem; align-items:center;">
+                <div class="tu-8fc150e6">
+                    <div class="tu-8c300d37">
                         <span class="badge badge-blue">Paso 1: Clasificación & Director</span>
                         <span class="badge badge-gray">&rarr; Paso 2: Presupuesto & Condición Comercial</span>
                     </div>
-                    <span style="font-size:0.75rem; color:var(--efintel-gray);">Estado inicial: Borrador o Activo</span>
+                    <span class="tu-b778d326">Estado inicial: Borrador o Activo</span>
                 </div>
 
-                <h3 style="font-size:1rem; color:var(--efintel-petroleum); margin-bottom:1rem;">1. Identificación y Responsable del Proyecto</h3>
+                <h3 class="tu-a90b27cc">1. Identificación y Responsable del Proyecto</h3>
                 
-                <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="tu-46419520">
                     <div class="form-group">
-                        <label for="{{ form.code.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Código Correlativo</label>
+                        <label for="{{ form.code.id_for_label }}" class="tu-0069ca42">Código Correlativo</label>
                         {{ form.code }}
-                        {% if form.code.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.code.errors }}</div>{% endif %}
+                        {% if form.code.errors %}<div class="tu-2604139c">{{ form.code.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.name.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Nombre del Proyecto / Centro</label>
+                        <label for="{{ form.name.id_for_label }}" class="tu-0069ca42">Nombre del Proyecto / Centro</label>
                         {{ form.name }}
-                        {% if form.name.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.name.errors }}</div>{% endif %}
+                        {% if form.name.errors %}<div class="tu-2604139c">{{ form.name.errors }}</div>{% endif %}
                     </div>
                 </div>
                 
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="tu-41e6930e">
                     <div class="form-group">
-                        <label for="{{ form.manager.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Director / Manager</label>
+                        <label for="{{ form.manager.id_for_label }}" class="tu-0069ca42">Director / Manager</label>
                         {{ form.manager }}
-                        {% if form.manager.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.manager.errors }}</div>{% endif %}
+                        {% if form.manager.errors %}<div class="tu-2604139c">{{ form.manager.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.type.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Tipo de Centro</label>
+                        <label for="{{ form.type.id_for_label }}" class="tu-0069ca42">Tipo de Centro</label>
                         {{ form.type }}
-                        {% if form.type.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.type.errors }}</div>{% endif %}
+                        {% if form.type.errors %}<div class="tu-2604139c">{{ form.type.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.status.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Estado del Proyecto</label>
+                        <label for="{{ form.status.id_for_label }}" class="tu-0069ca42">Estado del Proyecto</label>
                         {{ form.status }}
-                        {% if form.status.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.status.errors }}</div>{% endif %}
+                        {% if form.status.errors %}<div class="tu-2604139c">{{ form.status.errors }}</div>{% endif %}
                     </div>
                 </div>
 
                 <!-- Requerimiento 9: Presupuesto Asignado, Forma de Pago e Ingresos Totales -->
-                <h3 style="font-size:1rem; color:var(--efintel-petroleum); margin-top:2rem; margin-bottom:1rem; border-top:1px solid #e2e8f0; padding-top:1.5rem;">2. Presupuesto, Forma de Pago e Ingresos Pactados</h3>
+                <h3 class="tu-f499f923">2. Presupuesto, Forma de Pago e Ingresos Pactados</h3>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="tu-41e6930e">
                     <div class="form-group">
-                        <label for="{{ form.assigned_budget_clp.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Presupuesto Asignado (CLP)</label>
+                        <label for="{{ form.assigned_budget_clp.id_for_label }}" class="tu-0069ca42">Presupuesto Asignado (CLP)</label>
                         {{ form.assigned_budget_clp }}
-                        {% if form.assigned_budget_clp.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.assigned_budget_clp.errors }}</div>{% endif %}
+                        {% if form.assigned_budget_clp.errors %}<div class="tu-2604139c">{{ form.assigned_budget_clp.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.payment_method.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Forma de Pago</label>
+                        <label for="{{ form.payment_method.id_for_label }}" class="tu-0069ca42">Forma de Pago</label>
                         {{ form.payment_method }}
-                        {% if form.payment_method.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.payment_method.errors }}</div>{% endif %}
+                        {% if form.payment_method.errors %}<div class="tu-2604139c">{{ form.payment_method.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.total_income_clp.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: #16a34a;">Ingresos Totales Contratados (CLP)</label>
+                        <label for="{{ form.total_income_clp.id_for_label }}" class="tu-0b1fa2c4">Ingresos Totales Contratados (CLP)</label>
                         {{ form.total_income_clp }}
-                        {% if form.total_income_clp.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.total_income_clp.errors }}</div>{% endif %}
+                        {% if form.total_income_clp.errors %}<div class="tu-2604139c">{{ form.total_income_clp.errors }}</div>{% endif %}
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="tu-f061012c">
                     <div class="form-group">
-                        <label for="{{ form.category.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Categoría del Proyecto (Especialidad)</label>
+                        <label for="{{ form.category.id_for_label }}" class="tu-0069ca42">Categoría del Proyecto (Especialidad)</label>
                         {{ form.category }}
-                        {% if form.category.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.category.errors }}</div>{% endif %}
+                        {% if form.category.errors %}<div class="tu-2604139c">{{ form.category.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.parent.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Portafolio Padre (Opcional)</label>
+                        <label for="{{ form.parent.id_for_label }}" class="tu-0069ca42">Portafolio Padre (Opcional)</label>
                         {{ form.parent }}
-                        {% if form.parent.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.parent.errors }}</div>{% endif %}
+                        {% if form.parent.errors %}<div class="tu-2604139c">{{ form.parent.errors }}</div>{% endif %}
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 1.5rem;">
-                    <label for="{{ form.description.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Descripción / Objetivos</label>
-                    {{ form.description }}
-                    {% if form.description.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.description.errors }}</div>{% endif %}
+                <div class="form-group tu-f0b24eea" >
+                    <label class="tu-0069ca42">Alias para importación</label>
+                    {{ alias_formset.management_form }}
+                    {{ alias_formset.non_form_errors }}
+                    {% for alias_form in alias_formset %}
+                        <div class="tu-104b394d">
+                            {{ alias_form.id }}
+                            {{ alias_form.value }}
+                            {% if alias_form.instance.pk %}{{ alias_form.DELETE }}<span>Eliminar</span>{% endif %}
+                            {{ alias_form.errors }}
+                        </div>
+                    {% endfor %}
                 </div>
 
-                <div style="display: flex; gap: 1rem; padding-top: 1.5rem; border-top: 1px solid var(--efintel-light);">
-                    <button type="submit" class="btn-primary" style="padding: 0.6rem 2rem; font-size: 0.9rem; background:var(--efintel-blue);">Guardar Proyecto</button>
-                    <a href="{% url 'project_list' %}" class="btn-secondary" style="padding: 0.6rem 2rem; font-size: 0.9rem; text-decoration: none;">Cancelar</a>
+                <div class="form-group tu-f0b24eea" >
+                    <label for="{{ form.description.id_for_label }}" class="tu-0069ca42">Descripción / Objetivos</label>
+                    {{ form.description }}
+                    {% if form.description.errors %}<div class="tu-2604139c">{{ form.description.errors }}</div>{% endif %}
+                </div>
+
+                <div class="tu-ac227cda">
+                    <button type="submit" class="btn-primary tu-13dcbed0" >Guardar Proyecto</button>
+                    <a href="{% url 'project_list' %}" class="btn-secondary tu-91362776" >Cancelar</a>
                 </div>
             </form>
         </div>

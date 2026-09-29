@@ -1,7 +1,9 @@
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import redirect, get_object_or_404
+from expenses.ui import render
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse
+from django.db import transaction
 from django.db.models import Q, Count, Avg
 from decimal import Decimal
 from datetime import date
@@ -12,10 +14,11 @@ from .forms import SpecialistCandidateForm, EvaluationRubric7DForm
 from .services.rubric import TalentScoringEngine
 from .taxonomy import SPECIALTY_TAXONOMY
 from expenses.chile_regions import REGIONS_COMMUNES
+from expenses.services.audit import audit_timeline
 
 @login_required
 def candidate_list(request):
-    candidates = SpecialistCandidate.objects.select_related().all().order_by('-created_at')
+    candidates = SpecialistCandidate.objects.prefetch_related('evaluations').all().order_by('-created_at')
     
     # Filter params
     category = request.GET.get('category')
@@ -28,7 +31,7 @@ def candidate_list(request):
         candidates = candidates.filter(category_code=category)
     if seniority:
         candidates = candidates.filter(seniority=seniority)
-    if trl:
+    if trl and trl.isdigit():
         candidates = candidates.filter(trl_level=int(trl))
     if status:
         candidates = candidates.filter(status=status)
@@ -107,9 +110,11 @@ def candidate_detail(request, pk):
         'candidate': cand,
         'evaluations': evaluations,
         'latest_eval': latest_eval,
+        'timeline': audit_timeline('SpecialistCandidate', cand.pk),
     })
 
 @login_required
+@transaction.atomic
 def evaluation_create(request, candidate_pk=None):
     candidate = get_object_or_404(SpecialistCandidate, pk=candidate_pk) if candidate_pk else None
     
@@ -117,6 +122,7 @@ def evaluation_create(request, candidate_pk=None):
         form = EvaluationRubric7DForm(request.POST)
         if form.is_valid():
             ev = form.save(commit=False)
+            ev.candidate = SpecialistCandidate.objects.select_for_update().get(pk=ev.candidate_id)
             ev.evaluator = request.user
             
             # Run Scoring Engine
@@ -139,7 +145,7 @@ def evaluation_create(request, candidate_pk=None):
             
             # Sync candidate status
             cand_obj = ev.candidate
-            cand_obj.status = ev.result_status
+            cand_obj.status = cand_obj.latest_evaluation.result_status
             cand_obj.save(update_fields=['status'])
             
             if ev.is_knockout:
@@ -171,12 +177,8 @@ def taxonomy_dictionary(request):
     R3: Diccionario visual interactivo de la taxonomía oficial de 9 partidas,
     subcategorías y especialidades técnicas.
     """
-    specialist_counts = {}
-    for code in SPECIALTY_TAXONOMY.keys():
-        specialist_counts[code] = SpecialistCandidate.objects.filter(
-            category_code=code,
-            status=CandidateStatusEnum.APROBADO_CARTERA
-        ).count()
+    specialist_counts = dict(SpecialistCandidate.objects.filter(
+        status=CandidateStatusEnum.APROBADO_CARTERA).values('category_code').annotate(total=Count('pk')).values_list('category_code', 'total'))
 
     total_specialties = sum(
         len(specs)

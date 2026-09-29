@@ -2,75 +2,55 @@
 {% load humanize %}
 
 {% block content %}
-    <div class="header-section" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-        <h1>Panel de Gestión Administrativa</h1>
+    {% include 'partials/page_header.html' with header_id='management-title' heading='Panel de Gestión Administrativa' description='Control de maestros, accesos, parámetros y trazabilidad operativa del ERP.' icon='settings' %}
+
+    <div class="metric-grid management-metrics" aria-label="Resumen administrativo">
+        <div class="metric"><span class="metric__label">Proyectos activos</span><strong class="metric__value">{{ management_stats.active_projects }}</strong></div>
+        <div class="metric"><span class="metric__label">Categorías activas</span><strong class="metric__value">{{ management_stats.active_categories }}</strong></div>
+        <div class="metric"><span class="metric__label">Proveedores activos</span><strong class="metric__value">{{ management_stats.active_vendors }}</strong></div>
+        <div class="metric"><span class="metric__label">Proveedores por revisar</span><strong class="metric__value">{{ management_stats.review_vendors }}</strong></div>
+        <div class="metric"><span class="metric__label">Usuarios activos</span><strong class="metric__value">{{ management_stats.active_users }}</strong></div>
+        <div class="metric"><span class="metric__label">Registros archivados</span><strong class="metric__value">{{ management_stats.archived_total }}</strong></div>
     </div>
 
-    <style>
-        .sidebar-btn {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            width: 100%;
-            text-align: left;
-            padding: 0.8rem 1rem;
-            background: transparent;
-            border: none;
-            border-radius: 6px;
-            color: var(--efintel-dark);
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .sidebar-btn:hover {
-            background: rgba(0, 0, 0, 0.05);
-            color: var(--efintel-blue);
-        }
-        .sidebar-btn.active {
-            background: rgba(5, 59, 80, 0.08); /* efintel-petroleum with opacity */
-            color: var(--efintel-petroleum);
-            font-weight: 600;
-            border-left: 4px solid var(--efintel-petroleum);
-        }
-        .sidebar-btn i {
-            width: 18px;
-            height: 18px;
-        }
-        .tab-content {
-            display: none;
-            animation: fadeIn 0.3s ease;
-        }
-        .tab-content.active {
-            display: block;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-    </style>
+    <form method="get" class="filter-panel management-filter" aria-label="Buscar en gestión administrativa">
+        <input type="hidden" id="management-section-input" name="section" value="{{ management_section }}">
+        <div class="filter-field">
+            <label for="management-query">Buscar maestros o auditoría</label>
+            <input id="management-query" name="q" type="search" class="form-control" value="{{ management_query }}" placeholder="Código, nombre, RUT, usuario o acción">
+        </div>
+        <label class="management-check" for="show-archived">
+            <input id="show-archived" name="show_archived" type="checkbox" value="1" {% if show_archived %}checked{% endif %}>
+            Incluir archivados
+        </label>
+        <div class="filter-actions">
+            <button class="btn-primary" type="submit">Aplicar</button>
+            <a class="btn-secondary" href="{% url 'gestion_panel' %}?section={{ management_section }}">Limpiar</a>
+        </div>
+    </form>
 
-    <div class="gestion-layout" style="display: grid; grid-template-columns: 260px 1fr; gap: 2rem; align-items: start;">
+    <div class="gestion-layout tu-58e7de58" >
         
         <!-- Sidebar Navigation -->
-        <div class="data-card" style="padding: 1rem; position: sticky; top: 2rem; background: white; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-            <nav class="sidebar-nav" style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <button class="sidebar-btn active" onclick="switchTab(event, 'tab-proyectos')">
+        <div class="data-card tu-21cb9000" >
+            <nav class="sidebar-nav tu-495ddd49" aria-label="Secciones de administración" role="tablist">
+                <button id="management-tab-proyectos" type="button" role="tab" class="sidebar-btn{% if management_section == 'proyectos' %} active{% endif %}" data-management-tab="proyectos" aria-controls="tab-proyectos" aria-selected="{% if management_section == 'proyectos' %}true{% else %}false{% endif %}">
                     <i data-lucide="folder-kanban"></i> Proyectos y Centros
                 </button>
-                <button class="sidebar-btn" onclick="switchTab(event, 'tab-categorias')">
+                <button id="management-tab-categorias" type="button" role="tab" class="sidebar-btn{% if management_section == 'categorias' %} active{% endif %}" data-management-tab="categorias" aria-controls="tab-categorias" aria-selected="{% if management_section == 'categorias' %}true{% else %}false{% endif %}">
                     <i data-lucide="tags"></i> Categorías Contables
                 </button>
-                <button class="sidebar-btn" onclick="switchTab(event, 'tab-proveedores')">
+                <button id="management-tab-proveedores" type="button" role="tab" class="sidebar-btn{% if management_section == 'proveedores' %} active{% endif %}" data-management-tab="proveedores" aria-controls="tab-proveedores" aria-selected="{% if management_section == 'proveedores' %}true{% else %}false{% endif %}">
                     <i data-lucide="building-2"></i> Proveedores
                 </button>
-                <button class="sidebar-btn" onclick="switchTab(event, 'tab-responsables')">
+                <button id="management-tab-responsables" type="button" role="tab" class="sidebar-btn{% if management_section == 'responsables' %} active{% endif %}" data-management-tab="responsables" aria-controls="tab-responsables" aria-selected="{% if management_section == 'responsables' %}true{% else %}false{% endif %}">
                     <i data-lucide="users"></i> Responsables
                 </button>
-                <hr style="border: none; border-top: 1px solid var(--efintel-light); margin: 0.75rem 0;" />
-                <button class="sidebar-btn" onclick="switchTab(event, 'tab-config')">
+                <hr class="tu-af6e80e9"/>
+                <button id="management-tab-config" type="button" role="tab" class="sidebar-btn{% if management_section == 'config' %} active{% endif %}" data-management-tab="config" aria-controls="tab-config" aria-selected="{% if management_section == 'config' %}true{% else %}false{% endif %}">
                     <i data-lucide="settings"></i> Configuración General
                 </button>
-                <button class="sidebar-btn" onclick="switchTab(event, 'tab-bitacora')">
+                <button id="management-tab-bitacora" type="button" role="tab" class="sidebar-btn{% if management_section == 'bitacora' %} active{% endif %}" data-management-tab="bitacora" aria-controls="tab-bitacora" aria-selected="{% if management_section == 'bitacora' %}true{% else %}false{% endif %}">
                     <i data-lucide="scroll-text"></i> Bitácora de Auditoría
                 </button>
             </nav>
@@ -80,8 +60,8 @@
         <div class="gestion-content">
 
         <!-- Pestaña Proyectos -->
-        <div id="tab-proyectos" class="tab-content active">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <div id="tab-proyectos" role="tabpanel" aria-labelledby="management-tab-proyectos" class="tab-content{% if management_section == 'proyectos' %} active{% endif %}">
+            <div class="tu-acc83783">
                 <h2>Proyectos y Centros de Costo</h2>
                 <a href="{% url 'project_create' %}" class="btn btn-primary">Nuevo Proyecto / Centro</a>
             </div>
@@ -103,23 +83,24 @@
                     <tbody>
                         {% for project in projects %}
                         <tr>
-                            <td style="font-weight: 600; color: var(--efintel-blue);">{{ project.code }}</td>
-                            <td style="font-weight: 600; color: var(--accent-secondary);">
-                                {% if project.parent %}<span style="color:var(--efintel-gray); margin-right:5px;">↳</span>{% endif %}
+                            <td class="tu-268f713f">{{ project.code }}</td>
+                            <td class="tu-daea5be4">
+                                {% if project.parent %}<span class="tu-ae4daf71">↳</span>{% endif %}
                                 {{ project.name }}
+                                {% if not project.is_active %}<span class="status status--neutral">Archivado</span>{% endif %}
                             </td>
                             <td>
                                 {% if project.parent %}
-                                    <span style="font-size: 0.85rem; color: var(--efintel-blue); font-weight: 500;">{{ project.parent.code }} - {{ project.parent.name }}</span>
+                                    <span class="tu-91fcd16e">{{ project.parent.code }} - {{ project.parent.name }}</span>
                                 {% else %}
-                                    <span class="badge badge-emerald" style="font-size: 0.75rem;">Portafolio Principal</span>
+                                    <span class="badge badge-emerald tu-a2b44b15" >Portafolio Principal</span>
                                 {% endif %}
                             </td>
                             <td>
                                 {% if project.category %}
-                                    <span style="font-size: 0.8rem; font-weight: 600; color: var(--efintel-petroleum);">{{ project.category.code }} - {{ project.category.name }}</span>
+                                    <span class="tu-7929bbdb">{{ project.category.code }} - {{ project.category.name }}</span>
                                 {% else %}
-                                    <span style="color: var(--efintel-gray); font-size: 0.75rem; font-style: italic;">Sin asignar</span>
+                                    <span class="tu-cf0c589d">Sin asignar</span>
                                 {% endif %}
                             </td>
                             <td>
@@ -133,41 +114,44 @@
                             </td>
                             <td>
                                 {% if project.category %}
-                                    <div style="display: flex; flex-wrap: wrap; gap: 0.25rem; max-width: 250px;">
+                                    <div class="tu-74bd8a4f">
                                         {% for spec in project.category.specialists.all %}
-                                            <span class="badge badge-blue" style="font-size: 0.7rem; font-weight: 600; padding: 0.15rem 0.35rem; border-radius: 4px;">{{ spec.user.username }}</span>
+                                            <span class="badge badge-blue tu-e8d7d4e5" >{{ spec.user.username }}</span>
                                         {% empty %}
-                                            <span style="color: var(--efintel-gray); font-size: 0.75rem; font-style: italic;">Sin especialistas</span>
+                                            <span class="tu-cf0c589d">Sin especialistas</span>
                                         {% endfor %}
                                     </div>
                                 {% else %}
-                                    <span style="color: var(--efintel-gray); font-size: 0.75rem; font-style: italic;">Asigna una categoría para ver especialistas</span>
+                                    <span class="tu-cf0c589d">Asigna una categoría para ver especialistas</span>
                                 {% endif %}
                             </td>
                             <td>
                                 {% if project.manager %}
-                                    <span style="font-weight: 500;">{{ project.manager.username }}</span>
+                                    <span class="tu-af5bb0af">{{ project.manager.username }}</span>
                                 {% else %}
-                                    <em style="color: var(--text-secondary);">No asignado</em>
+                                    <em class="tu-0f6b1ef9">No asignado</em>
                                 {% endif %}
                             </td>
                             <td>
-                                <div style="display: flex; gap: 0.25rem;">
-                                    <a href="{% url 'project_edit' project.id %}" class="btn-icon" title="Editar" style="color: var(--efintel-blue); padding: 0.4rem; border-radius: 4px; transition: background 0.2s;">
-                                        <i data-lucide="edit-3" style="width: 16px;"></i>
+                                <div class="tu-30ff6139">
+                                    {% if project.is_active %}
+                                    <a href="{% url 'project_edit' project.id %}" class="btn-icon tu-6130092a" title="Editar" >
+                                        <i data-lucide="edit-3" class="tu-1bde8b93"></i>
                                     </a>
-                                    <form action="{% url 'project_delete' project.id %}" method="POST" style="display: inline;" onsubmit="return confirm('¿Estás seguro de que deseas eliminar este proyecto? Se eliminarán todos los gastos asociados.');">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn-icon" title="Eliminar" style="color: var(--efintel-danger); padding: 0.4rem; border-radius: 4px; transition: background 0.2s; background: transparent; border: none; cursor: pointer;">
-                                            <i data-lucide="trash-2" style="width: 16px;"></i>
-                                        </button>
-                                    </form>
+                                        <form action="{% url 'project_delete' project.id %}" method="POST" onsubmit="return confirm('¿Deseas archivar este proyecto? Su historial y gastos asociados se conservarán.');" class="tu-434fc32e">
+                                            {% csrf_token %}<button type="submit" class="btn-icon tu-97c9acd3" title="Archivar" aria-label="Archivar proyecto"><i data-lucide="archive" class="tu-1bde8b93"></i></button>
+                                        </form>
+                                    {% else %}
+                                        <form action="{% url 'project_restore' project.id %}" method="POST" class="tu-434fc32e">
+                                            {% csrf_token %}<button type="submit" class="btn-icon tu-6130092a" title="Restaurar" aria-label="Restaurar proyecto"><i data-lucide="archive-restore" class="tu-1bde8b93"></i></button>
+                                        </form>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="8" style="text-align: center;">No hay proyectos registrados.</td>
+                            <td colspan="8" class="tu-72a68ac3">No hay proyectos registrados.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -177,18 +161,18 @@
         </div>
 
         <!-- Pestaña Categorías -->
-        <div id="tab-categorias" class="tab-content">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <div id="tab-categorias" role="tabpanel" aria-labelledby="management-tab-categorias" class="tab-content{% if management_section == 'categorias' %} active{% endif %}">
+            <div class="tu-acc83783">
                 <div>
-                    <h2 style="color: var(--efintel-petroleum); margin-bottom: 0.25rem;">Categorías Contables</h2>
-                    <p style="color: var(--efintel-gray); font-size: 0.9rem;">Estructura de imputación financiera.</p>
+                    <h2 class="tu-3b5e04e7">Categorías Contables</h2>
+                    <p class="tu-6ba48991">Estructura de imputación financiera.</p>
                 </div>
-                <a href="{% url 'category_create' %}" class="btn-primary" style="text-decoration: none;">
-                    <i data-lucide="plus-circle" style="width: 16px;"></i> Nueva Categoría
+                <a href="{% url 'category_create' %}" class="btn-primary tu-bc605c49" >
+                    <i data-lucide="plus-circle" class="tu-1bde8b93"></i> Nueva Categoría
                 </a>
             </div>
-            <div class="data-card" style="padding: 0;">
-                <div class="data-table-wrapper" style="margin: 0; padding: 1.5rem;">
+            <div class="data-card tu-bcb0a0d8" >
+                <div class="data-table-wrapper tu-a84db2fe" >
                     <table class="data-table">
                     <thead>
                         <tr>
@@ -202,36 +186,40 @@
                     <tbody>
                         {% for cat in categories %}
                         <tr>
-                            <td style="font-weight: 600; color: var(--accent-primary);">{{ cat.code }}</td>
-                            <td style="font-weight: 600; color: var(--text-primary);">
-                                {% if cat.parent %}<span style="color:var(--efintel-gray); margin-right:5px;">↳</span>{% endif %}
+                            <td class="tu-ac7a1ad6">{{ cat.code }}</td>
+                            <td class="tu-43294aeb">
+                                {% if cat.parent %}<span class="tu-ae4daf71">↳</span>{% endif %}
                                 {{ cat.name }}
+                                {% if not cat.is_active %}<span class="status status--neutral">Archivada</span>{% endif %}
                             </td>
                             <td>
                                 {% if cat.parent %}
-                                    <span style="font-size: 0.85rem; color: var(--efintel-blue); font-weight: 500;">{{ cat.parent.code }} - {{ cat.parent.name }}</span>
+                                    <span class="tu-91fcd16e">{{ cat.parent.code }} - {{ cat.parent.name }}</span>
                                 {% else %}
-                                    <span class="badge badge-amber" style="font-size: 0.75rem;">Partida Principal</span>
+                                    <span class="badge badge-amber tu-a2b44b15" >Partida Principal</span>
                                 {% endif %}
                             </td>
                             <td>{{ cat.description|default:"Sin descripción" }}</td>
                             <td>
-                                <div style="display: flex; gap: 0.25rem;">
-                                    <a href="{% url 'category_edit' cat.id %}" class="btn-icon" title="Editar" style="color: var(--efintel-blue); padding: 0.4rem; border-radius: 4px; transition: background 0.2s;">
-                                        <i data-lucide="edit-3" style="width: 16px;"></i>
+                                <div class="tu-30ff6139">
+                                    <a href="{% url 'category_edit' cat.id %}" class="btn-icon tu-6130092a" title="Editar" >
+                                        <i data-lucide="edit-3" class="tu-1bde8b93"></i>
                                     </a>
-                                    <form action="{% url 'category_delete' cat.id %}" method="POST" style="display: inline;" onsubmit="return confirm('¿Estás seguro de que deseas eliminar esta categoría? Se podrían perder asociaciones con los gastos.');">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn-icon" title="Eliminar" style="color: var(--efintel-danger); padding: 0.4rem; border-radius: 4px; transition: background 0.2s; background: transparent; border: none; cursor: pointer;">
-                                            <i data-lucide="trash-2" style="width: 16px;"></i>
-                                        </button>
-                                    </form>
+                                    {% if cat.is_active %}
+                                        <form action="{% url 'category_delete' cat.id %}" method="POST" onsubmit="return confirm('¿Deseas archivar esta categoría? Las asociaciones existentes se conservarán.');" class="tu-434fc32e">
+                                            {% csrf_token %}<button type="submit" class="btn-icon tu-97c9acd3" title="Archivar" aria-label="Archivar categoría"><i data-lucide="archive" class="tu-1bde8b93"></i></button>
+                                        </form>
+                                    {% else %}
+                                        <form action="{% url 'category_restore' cat.id %}" method="POST" class="tu-434fc32e">
+                                            {% csrf_token %}<button type="submit" class="btn-icon tu-6130092a" title="Restaurar" aria-label="Restaurar categoría"><i data-lucide="archive-restore" class="tu-1bde8b93"></i></button>
+                                        </form>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5" style="text-align: center;">No hay categorías registradas.</td>
+                            <td colspan="5" class="tu-72a68ac3">No hay categorías registradas.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -241,23 +229,24 @@
         </div>
 
         <!-- Pestaña Proveedores -->
-        <div id="tab-proveedores" class="tab-content">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <div id="tab-proveedores" role="tabpanel" aria-labelledby="management-tab-proveedores" class="tab-content{% if management_section == 'proveedores' %} active{% endif %}">
+            <div class="tu-acc83783">
                 <div>
-                    <h2 style="color: var(--efintel-petroleum); margin-bottom: 0.25rem;">Directorio de Proveedores</h2>
-                    <p style="color: var(--efintel-gray); font-size: 0.9rem;">Registro centralizado de proveedores habilitados.</p>
+                    <h2 class="tu-3b5e04e7">Directorio de Proveedores</h2>
+                    <p class="tu-6ba48991">Registro centralizado de proveedores habilitados.</p>
                 </div>
-                <a href="{% url 'vendor_create' %}" class="btn-primary" style="text-decoration: none;">
-                    <i data-lucide="plus-circle" style="width: 16px;"></i> Nuevo Proveedor
+                <a href="{% url 'vendor_create' %}" class="btn-primary tu-bc605c49" >
+                    <i data-lucide="plus-circle" class="tu-1bde8b93"></i> Nuevo Proveedor
                 </a>
             </div>
-            <div class="data-card" style="padding: 0;">
-                <div class="data-table-wrapper" style="margin: 0; padding: 1.5rem;">
+            <div class="data-card tu-bcb0a0d8" >
+                <div class="data-table-wrapper tu-a84db2fe" >
                     <table class="data-table">
                     <thead>
                         <tr>
                             <th>RUT</th>
                             <th>Razón Social</th>
+                            <th>Revisión</th>
                             <th>Giro Comercial</th>
                             <th>Datos Bancarios</th>
                             <th>Plazo Pago</th>
@@ -267,35 +256,39 @@
                     <tbody>
                         {% for vendor in vendors %}
                         <tr>
-                            <td style="font-weight: 600; color: var(--accent-primary);">{{ vendor.rut }}</td>
-                            <td style="font-weight: 600; color: var(--text-primary);">{{ vendor.name }}</td>
+                            <td class="tu-ac7a1ad6">{{ vendor.rut }}</td>
+                            <td class="tu-43294aeb">{{ vendor.name }} {% if not vendor.is_active %}<span class="status status--neutral">Archivado</span>{% endif %}</td>
+                            <td>{% if vendor.needs_review %}<span class="badge badge-amber">Pendiente</span>{% else %}<span class="badge badge-emerald">Revisado</span>{% endif %}</td>
                             <td>{{ vendor.business_line|default:"-" }}</td>
                             <td>
                                 {% if vendor.bank %}
-                                    <div style="font-size: 0.85rem;">{{ vendor.bank }}</div>
-                                    <div style="font-size: 0.75rem; color: var(--text-secondary);">{{ vendor.account_type }} - {{ vendor.account_number }}</div>
+                                    <div class="tu-933a8ef2">{{ vendor.bank }}</div>
+                                    <div class="tu-1b483a40">{{ vendor.account_type }} - {{ vendor.account_number }}</div>
                                 {% else %}
-                                    <em style="color: var(--text-secondary);">No registrados</em>
+                                    <em class="tu-0f6b1ef9">No registrados</em>
                                 {% endif %}
                             </td>
                             <td>{{ vendor.payment_terms }} días</td>
                             <td>
-                                <div style="display: flex; gap: 0.25rem;">
-                                    <a href="{% url 'vendor_edit' vendor.id %}" class="btn-icon" title="Editar" style="color: var(--efintel-blue); padding: 0.4rem; border-radius: 4px; transition: background 0.2s;">
-                                        <i data-lucide="edit-3" style="width: 16px;"></i>
+                                <div class="tu-30ff6139">
+                                    <a href="{% url 'vendor_edit' vendor.id %}" class="btn-icon tu-6130092a" title="Editar" >
+                                        <i data-lucide="edit-3" class="tu-1bde8b93"></i>
                                     </a>
-                                    <form action="{% url 'vendor_delete' vendor.id %}" method="POST" style="display: inline;" onsubmit="return confirm('¿Estás seguro de que deseas eliminar este proveedor? Sus gastos quedarán huérfanos.');">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn-icon" title="Eliminar" style="color: var(--efintel-danger); padding: 0.4rem; border-radius: 4px; transition: background 0.2s; background: transparent; border: none; cursor: pointer;">
-                                            <i data-lucide="trash-2" style="width: 16px;"></i>
-                                        </button>
-                                    </form>
+                                    {% if vendor.is_active %}
+                                        <form action="{% url 'vendor_delete' vendor.id %}" method="POST" onsubmit="return confirm('¿Deseas desactivar este proveedor? Sus gastos e historial se conservarán.');" class="tu-434fc32e">
+                                            {% csrf_token %}<button type="submit" class="btn-icon tu-97c9acd3" title="Desactivar" aria-label="Desactivar proveedor"><i data-lucide="archive" class="tu-1bde8b93"></i></button>
+                                        </form>
+                                    {% else %}
+                                        <form action="{% url 'vendor_restore' vendor.id %}" method="POST" class="tu-434fc32e">
+                                            {% csrf_token %}<button type="submit" class="btn-icon tu-6130092a" title="Restaurar" aria-label="Restaurar proveedor"><i data-lucide="archive-restore" class="tu-1bde8b93"></i></button>
+                                        </form>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" style="text-align: center;">No hay proveedores registrados.</td>
+                            <td colspan="7" class="tu-72a68ac3">No hay proveedores registrados.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -305,18 +298,18 @@
         </div>
 
         <!-- Pestaña Responsables -->
-        <div id="tab-responsables" class="tab-content">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <div id="tab-responsables" role="tabpanel" aria-labelledby="management-tab-responsables" class="tab-content{% if management_section == 'responsables' %} active{% endif %}">
+            <div class="tu-acc83783">
                 <div>
-                    <h2 style="color: var(--efintel-petroleum); margin-bottom: 0.25rem;">Responsables y Colaboradores</h2>
-                    <p style="color: var(--efintel-gray); font-size: 0.9rem;">Gestión de acceso y roles del personal.</p>
+                    <h2 class="tu-3b5e04e7">Responsables y Colaboradores</h2>
+                    <p class="tu-6ba48991">Gestión de acceso y roles del personal.</p>
                 </div>
-                <a href="{% url 'responsable_create' %}" class="btn-primary" style="text-decoration: none;">
-                    <i data-lucide="plus-circle" style="width: 16px;"></i> Nuevo Responsable
+                <a href="{% url 'responsable_create' %}" class="btn-primary tu-bc605c49" >
+                    <i data-lucide="plus-circle" class="tu-1bde8b93"></i> Nuevo Responsable
                 </a>
             </div>
-            <div class="data-card" style="padding: 0;">
-                <div class="data-table-wrapper" style="margin: 0; padding: 1.5rem;">
+            <div class="data-card tu-bcb0a0d8" >
+                <div class="data-table-wrapper tu-a84db2fe" >
                     <table class="data-table">
                     <thead>
                         <tr>
@@ -332,53 +325,44 @@
                     <tbody>
                         {% for resp in responsables %}
                         <tr>
-                            <td style="font-weight: 600; color: var(--text-primary);">{{ resp.username }}</td>
+                            <td class="tu-43294aeb">{{ resp.username }} {% if not resp.is_active %}<span class="status status--neutral">Desactivado</span>{% endif %}</td>
                             <td>{{ resp.email|default:"-" }}</td>
                             <td>
-                                {% if resp.groups.all %}
-                                    {% with role=resp.groups.all.0.name %}
-                                        {% if role == 'Administrador' %}
-                                            <span class="badge badge-red">Administrador</span>
-                                        {% elif role == 'Director de Proyecto' %}
-                                            <span class="badge badge-blue">Director</span>
-                                        {% else %}
-                                            <span class="badge badge-emerald">Gestor</span>
-                                        {% endif %}
-                                    {% endwith %}
-                                {% else %}
-                                    <span class="badge badge-amber">Sin Rol</span>
-                                {% endif %}
+                                {% for role in resp.groups.all %}
+                                    <span class="badge {% if role.name == 'Administrador' %}badge-red{% elif role.name == 'Director de Proyecto' %}badge-blue{% else %}badge-emerald{% endif %}">{{ role.name }}</span>
+                                {% empty %}<span class="badge badge-amber">Sin Rol</span>{% endfor %}
                             </td>
                             <td>
-                                <div style="display: flex; flex-wrap: wrap; gap: 0.25rem; max-width: 250px;">
+                                <div class="tu-74bd8a4f">
                                     {% for spec in resp.profile.specialties.all %}
-                                        <span class="badge badge-blue" style="font-size: 0.7rem; padding: 0.15rem 0.35rem;" title="{{ spec.name }}">{{ spec.code }}</span>
+                                        <span class="badge badge-blue tu-1ab35bac"  title="{{ spec.name }}">{{ spec.code }}</span>
                                     {% empty %}
-                                        <span style="color: var(--efintel-gray); font-size: 0.75rem; font-style: italic;">Ninguna</span>
+                                        <span class="tu-cf0c589d">Ninguna</span>
                                     {% endfor %}
                                 </div>
                             </td>
                             <td>{{ resp.profile.description|default:"Sin descripción personal" }}</td>
                             <td>{{ resp.profile.created_at|date:"d/m/Y"|default:"-" }}</td>
                             <td>
-                                <div style="display: flex; gap: 0.25rem;">
-                                    <a href="{% url 'responsable_edit' resp.id %}" class="btn-icon" title="Editar" style="color: var(--efintel-blue); padding: 0.4rem; border-radius: 4px; transition: background 0.2s;">
-                                        <i data-lucide="edit-3" style="width: 16px;"></i>
+                                <div class="tu-30ff6139">
+                                    <a href="{% url 'responsable_edit' resp.id %}" class="btn-icon tu-6130092a" title="Editar" >
+                                        <i data-lucide="edit-3" class="tu-1bde8b93"></i>
                                     </a>
-                                    {% if resp != request.user %}
-                                    <form action="{% url 'responsable_delete' resp.id %}" method="POST" style="display: inline;" onsubmit="return confirm('¿Estás seguro de que deseas eliminar este responsable?');">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn-icon" title="Eliminar" style="color: var(--efintel-danger); padding: 0.4rem; border-radius: 4px; transition: background 0.2s; background: transparent; border: none; cursor: pointer;">
-                                            <i data-lucide="trash-2" style="width: 16px;"></i>
-                                        </button>
-                                    </form>
+                                    {% if resp != request.user and resp.is_active %}
+                                        <form action="{% url 'responsable_delete' resp.id %}" method="POST" onsubmit="return confirm('¿Deseas desactivar este responsable? Su historial se conservará.');" class="tu-434fc32e">
+                                            {% csrf_token %}<button type="submit" class="btn-icon tu-97c9acd3" title="Desactivar" aria-label="Desactivar responsable"><i data-lucide="user-x" class="tu-1bde8b93"></i></button>
+                                        </form>
+                                    {% elif not resp.is_active %}
+                                        <form action="{% url 'responsable_restore' resp.id %}" method="POST" class="tu-434fc32e">
+                                            {% csrf_token %}<button type="submit" class="btn-icon tu-6130092a" title="Restaurar" aria-label="Restaurar responsable"><i data-lucide="user-check" class="tu-1bde8b93"></i></button>
+                                        </form>
                                     {% endif %}
                                 </div>
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="7" style="text-align: center;">No hay responsables registrados.</td>
+                            <td colspan="7" class="tu-72a68ac3">No hay responsables registrados.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -388,194 +372,146 @@
         </div>
 
         <!-- Pestaña Configuración -->
-        <div id="tab-config" class="tab-content">
-            <div style="margin-bottom: 1.5rem;">
-                <h2 style="color: var(--efintel-petroleum); margin-bottom: 0.25rem;">Configuración General del Sistema</h2>
-                <p style="color: var(--efintel-gray); font-size: 0.9rem;">Parámetros de Impuestos y Tasas globales del ERP.</p>
+        <div id="tab-config" role="tabpanel" aria-labelledby="management-tab-config" class="tab-content{% if management_section == 'config' %} active{% endif %}">
+            <div class="tu-f0b24eea">
+                <h2 class="tu-3b5e04e7">Configuración General del Sistema</h2>
+                <p class="tu-6ba48991">Parámetros de Impuestos y Tasas globales del ERP.</p>
             </div>
-            <div style="max-width: 600px; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-                <div class="data-card" style="padding: 1.5rem;">
-                    <div style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight:600;">Tasa de IVA (% Dinámico SII)</div>
-                    <div style="font-size: 2.2rem; font-weight: 700; color: var(--efintel-petroleum);">{{ settings.iva_rate|default:"19.00" }}%</div>
+            <div class="tu-982fad63">
+                <div class="data-card tu-07f002e0" >
+                    <div class="tu-d1a5a9f5">Tasa de IVA (% Dinámico SII)</div>
+                    <div class="tu-2aa2dbdb">{{ settings.iva_rate|default:"19.00" }}%</div>
                 </div>
-                <div class="data-card" style="padding: 1.5rem;">
-                    <div style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.5rem; font-weight:600;">Tasa de Cambio USD / CLP</div>
-                    <div style="font-size: 2.2rem; font-weight: 700; color: var(--efintel-petroleum);">${{ settings.usd_exchange_rate|floatformat:"0"|default:"950" }}</div>
+                <div class="data-card tu-07f002e0" >
+                    <div class="tu-d1a5a9f5">Tasa de Cambio USD / CLP</div>
+                    <div class="tu-2aa2dbdb">${{ settings.usd_exchange_rate|floatformat:"0"|default:"950" }}</div>
                 </div>
             </div>
-            <div style="margin-top: 1.5rem;">
-                <a href="{% url 'settings_edit' %}" class="btn-primary" style="text-decoration: none;">
-                    <i data-lucide="sliders" style="width:16px;"></i> Modificar Parámetros del Sistema
+            <div class="tu-d4f7536f">
+                <a href="{% url 'settings_edit' %}" class="btn-primary tu-bc605c49" >
+                    <i data-lucide="sliders" class="tu-3a0ec1f5"></i> Modificar Parámetros del Sistema
                 </a>
             </div>
         </div>
 
         <!-- Pestaña Bitácora -->
-        <div id="tab-bitacora" class="tab-content" x-data="{ currentFilter: 'all' }">
-            <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem;">
+        <div id="tab-bitacora" role="tabpanel" aria-labelledby="management-tab-bitacora" class="tab-content{% if management_section == 'bitacora' %} active{% endif %}" x-data="{ currentFilter: 'all' }">
+            <div class="tu-1841810a">
                 <div>
-                    <h2 style="color: var(--efintel-petroleum); margin-bottom: 0.25rem;">Bitácora de Auditoría y Trazabilidad (Logs)</h2>
-                    <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Historial detallado de operaciones, cambios y eventos de seguridad en el sistema.</p>
+                    <h2 class="tu-3b5e04e7">Bitácora de Auditoría y Trazabilidad (Logs)</h2>
+                    <p class="tu-b9f28572">Historial detallado de operaciones, cambios y eventos de seguridad en el sistema.</p>
                 </div>
-                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <button type="button" @click="currentFilter = 'all'" :class="currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Todos</button>
-                    <button type="button" @click="currentFilter = 'auth'" :class="currentFilter === 'auth' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Seguridad / Auth</button>
-                    <button type="button" @click="currentFilter = 'create'" :class="currentFilter === 'create' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Creaciones</button>
-                    <button type="button" @click="currentFilter = 'edit'" :class="currentFilter === 'edit' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Modificaciones</button>
-                    <button type="button" @click="currentFilter = 'delete'" :class="currentFilter === 'delete' ? 'btn-primary' : 'btn-secondary'" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-radius: 20px;">Eliminaciones</button>
+                <div class="tu-d25a0ac8">
+                    <button type="button" @click="currentFilter = 'all'" class="tu-5da61e95" :class="currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'">Todos</button>
+                    <button type="button" @click="currentFilter = 'auth'" class="tu-5da61e95" :class="currentFilter === 'auth' ? 'btn-primary' : 'btn-secondary'">Seguridad / Auth</button>
+                    <button type="button" @click="currentFilter = 'create'" class="tu-5da61e95" :class="currentFilter === 'create' ? 'btn-primary' : 'btn-secondary'">Creaciones</button>
+                    <button type="button" @click="currentFilter = 'edit'" class="tu-5da61e95" :class="currentFilter === 'edit' ? 'btn-primary' : 'btn-secondary'">Modificaciones</button>
+                    <button type="button" @click="currentFilter = 'delete'" class="tu-5da61e95" :class="currentFilter === 'delete' ? 'btn-primary' : 'btn-secondary'">Archivo / incidencias</button>
                 </div>
             </div>
 
-            <div class="data-card" style="padding: 1.5rem;">
-                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <div class="data-card tu-07f002e0" >
+                <div class="tu-571500b7">
                     {% for log in logs %}
                         {% with act=log.action|lower ent=log.entity_name|lower %}
-                        <div class="log-item"
+                        <div class="log-item tu-fe9045fb"
                              x-show="currentFilter === 'all' || 
                                      (currentFilter === 'auth' && ('{{ ent }}' === 'auth' || '{{ act }}'.includes('sesión') || '{{ act }}'.includes('autenticación'))) ||
-                                     (currentFilter === 'create' && ('{{ act }}'.includes('creación') || '{{ act }}'.includes('creado') || '{{ act }}'.includes('registrado'))) ||
-                                     (currentFilter === 'edit' && ('{{ act }}'.includes('actualización') || '{{ act }}'.includes('modificación') || '{{ act }}'.includes('edición') || '{{ act }}'.includes('aprobado') || '{{ act }}'.includes('rechazado'))) ||
-                                     (currentFilter === 'delete' && ('{{ act }}'.includes('eliminación') || '{{ act }}'.includes('eliminado') || '{{ act }}'.includes('borrado') || '{{ act }}'.includes('fallo')))"
+                                     (currentFilter === 'create' && ('{{ act }}'.includes('create') || '{{ act }}'.includes('creación') || '{{ act }}'.includes('creado') || '{{ act }}'.includes('registrado'))) ||
+                                     (currentFilter === 'edit' && ('{{ act }}'.includes('update') || '{{ act }}'.includes('actualización') || '{{ act }}'.includes('modificación') || '{{ act }}'.includes('edición') || '{{ act }}'.includes('aprobado') || '{{ act }}'.includes('rechazado'))) ||
+                                     (currentFilter === 'delete' && ('{{ act }}'.includes('archive') || '{{ act }}'.includes('restore') || '{{ act }}'.includes('eliminación') || '{{ act }}'.includes('eliminado') || '{{ act }}'.includes('borrado') || '{{ act }}'.includes('fallo')))"
                              x-transition
-                             style="display: flex; justify-content: space-between; align-items: flex-start; padding: 1rem; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0; gap: 1rem;">
+                             >
                             
-                            <div style="display: flex; gap: 1rem; align-items: flex-start;">
-                                <div style="margin-top: 2px;">
-                                    {% if "fallo" in act or "eliminación" in act or "eliminado" in act %}
-                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #fee2e2; color: #b91c1c;">
-                                            <i data-lucide="shield-alert" style="width: 16px; height: 16px;"></i>
+                            <div class="tu-d6e467a7">
+                                <div class="tu-aeb83f41">
+                                    {% if "fallo" in act or "archive" in act or "eliminación" in act or "eliminado" in act %}
+                                        <span class="tu-ce95f5de">
+                                            <i data-lucide="shield-alert" class="tu-9095aec1"></i>
                                         </span>
                                     {% elif "inicio de sesión" in act %}
-                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #dcfce7; color: #15803d;">
-                                            <i data-lucide="log-in" style="width: 16px; height: 16px;"></i>
+                                        <span class="tu-cf03d1ab">
+                                            <i data-lucide="log-in" class="tu-9095aec1"></i>
                                         </span>
                                     {% elif "cierre de sesión" in act %}
-                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #f1f5f9; color: #475569;">
-                                            <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
+                                        <span class="tu-52efc6f5">
+                                            <i data-lucide="log-out" class="tu-9095aec1"></i>
                                         </span>
-                                    {% elif "creación" in act or "creado" in act or "registrado" in act %}
-                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0369a1;">
-                                            <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i>
+                                    {% elif "create" in act or "creación" in act or "creado" in act or "registrado" in act %}
+                                        <span class="tu-1cf6d95a">
+                                            <i data-lucide="plus-circle" class="tu-9095aec1"></i>
                                         </span>
                                     {% else %}
-                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #fef3c7; color: #b45309;">
-                                            <i data-lucide="edit-3" style="width: 16px; height: 16px;"></i>
+                                        <span class="tu-11d4da2b">
+                                            <i data-lucide="edit-3" class="tu-9095aec1"></i>
                                         </span>
                                     {% endif %}
                                 </div>
 
                                 <div>
-                                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-                                        <span style="font-weight: 600; font-size: 0.9rem; color: #1e293b;">{{ log.action }}</span>
+                                    <div class="tu-7a3e9b0e">
+                                        <span class="tu-62a83d24">{{ log.action }}</span>
                                         {% if log.entity_name %}
-                                            <span style="font-size: 0.7rem; background: #e2e8f0; color: #475569; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 500;">{{ log.entity_name }}</span>
+                                            <span class="tu-048ef3a5">{{ log.entity_name }}</span>
                                         {% endif %}
                                     </div>
-                                    <div style="font-size: 0.85rem; color: #475569; line-height: 1.4;">{{ log.description }}</div>
+                                    <div class="tu-eae771ef">{{ log.description }}</div>
                                 </div>
                             </div>
 
-                            <div style="text-align: right; min-width: 140px;">
-                                <div style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-blue);">@{{ log.user.username|default:"Sistema" }}</div>
-                                <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 0.25rem;">{{ log.timestamp|date:"d/m/Y H:i:s" }}</div>
+                            <div class="tu-f3513a2a">
+                                <div class="tu-6e495a74">@{{ log.user.username|default:"Sistema" }}</div>
+                                <div class="tu-bdbffbf2">{{ log.timestamp|date:"d/m/Y H:i:s" }}</div>
                             </div>
                         </div>
                         {% endwith %}
                     {% empty %}
-                        <div style="text-align: center; color: var(--text-secondary); padding: 2rem;">No hay registros en la bitácora de auditoría.</div>
+                        <div class="tu-37849e16">No hay registros en la bitácora de auditoría.</div>
                     {% endfor %}
                 </div>
             </div>
         </div>
         </div> <!-- End Main Content Area -->
     </div> <!-- End Gestion Layout -->
-    <!-- Requerimiento 1 / R1: Lightbox Modal Interactivo para Evidencias (JPG/PNG/PDF) -->
-    <div id="gestionPreviewModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.85); z-index:10000; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
-        <div style="background:white; border-radius:12px; width:90%; max-width:900px; height:85vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);">
-            <div style="padding:1rem 1.5rem; background:var(--efintel-dark, #1e293b); color:white; display:flex; justify-content:space-between; align-items:center;">
-                <h3 id="gestionPreviewTitle" style="margin:0; font-size:1.1rem; font-weight:700; color:white; word-break:break-all;">Vista Previa de Evidencia</h3>
-                <div style="display:flex; gap:0.5rem; align-items:center;">
-                    <a id="gestionPreviewDownloadBtn" href="#" target="_blank" class="btn-primary" style="padding:0.3rem 0.8rem; font-size:0.8rem; text-decoration:none; background:#0284c7;">
-                        <i data-lucide="download" style="width:14px;"></i> Descargar
-                    </a>
-                    <button onclick="closeGestionPreviewModal()" style="background:none; border:none; cursor:pointer; color:white; font-size:1.5rem; padding:0 0.5rem; line-height:1;">&times;</button>
-                </div>
-            </div>
-            <div id="gestionPreviewModalBody" style="flex:1; background:#f8fafc; display:flex; align-items:center; justify-content:center; padding:1rem; overflow:auto;">
-                <!-- Contenido dinámico (imagen o PDF embebido) -->
-            </div>
-        </div>
-    </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    function switchTab(evt, tabId) {
-        // Ocultar todos los contenidos de pestaña
-        const contents = document.querySelectorAll('.tab-content');
-        contents.forEach(content => content.classList.remove('active'));
+    (() => {
+        const buttons = Array.from(document.querySelectorAll('[data-management-tab]'));
+        const sectionInput = document.getElementById('management-section-input');
 
-        // Desactivar todos los botones de pestaña
-        const buttons = document.querySelectorAll('.sidebar-btn');
-        buttons.forEach(btn => btn.classList.remove('active'));
-
-        // Activar pestaña actual
-        document.getElementById(tabId).classList.add('active');
-        evt.currentTarget.classList.add('active');
-        
-        // Guardar la pestaña activa en localStorage
-        localStorage.setItem('activeTab', tabId);
-    }
-
-    // Restaurar pestaña activa al cargar la página
-    document.addEventListener("DOMContentLoaded", function() {
-        const activeTab = localStorage.getItem('activeTab');
-        if (activeTab && document.getElementById(activeTab)) {
-            const btn = Array.from(document.querySelectorAll('.sidebar-btn')).find(b => b.getAttribute('onclick').includes(activeTab));
-            if (btn) {
-                // Simular clic en el botón
-                btn.click();
+        function activate(section, updateUrl = true) {
+            buttons.forEach(button => {
+                const selected = button.dataset.managementTab === section;
+                button.classList.toggle('active', selected);
+                button.setAttribute('aria-selected', String(selected));
+                button.tabIndex = selected ? 0 : -1;
+            });
+            document.querySelectorAll('.tab-content').forEach(panel => {
+                panel.classList.toggle('active', panel.id === `tab-${section}`);
+            });
+            sectionInput.value = section;
+            if (updateUrl) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('section', section);
+                history.replaceState({}, '', url);
             }
         }
-    });
 
-    function openPreview(url, title) {
-        const isPdf = url.toLowerCase().includes('.pdf') || url.toLowerCase().endsWith('.pdf');
-        if (typeof previewDocument === 'function') {
-            previewDocument(url, title, isPdf);
-            return;
-        }
-        const modal = document.getElementById('gestionPreviewModal');
-        const body = document.getElementById('gestionPreviewModalBody');
-        const downloadBtn = document.getElementById('gestionPreviewDownloadBtn');
-        const titleEl = document.getElementById('gestionPreviewTitle');
-        if (!modal || !body) return;
+        buttons.forEach((button, index) => {
+            button.addEventListener('click', () => activate(button.dataset.managementTab));
+            button.addEventListener('keydown', event => {
+                if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                const next = buttons[(index + step + buttons.length) % buttons.length];
+                activate(next.dataset.managementTab);
+                next.focus();
+            });
+        });
+        activate(sectionInput.value, false);
+    })();
 
-        titleEl.textContent = title || 'Vista Previa de Evidencia';
-        if (downloadBtn) downloadBtn.href = url;
-
-        if (isPdf) {
-            body.innerHTML = `<object data="${url}" type="application/pdf" width="100%" height="100%" style="min-height:70vh; border:none;">
-                <iframe src="${url}" width="100%" height="100%" style="min-height:70vh; border:none;">
-                    Tu navegador no soporta visualización directa de PDF. <a href="${url}" target="_blank">Haz clic aquí para descargar.</a>
-                </iframe>
-            </object>`;
-        } else {
-            body.innerHTML = `<img src="${url}" alt="Evidencia" style="max-width:100%; max-height:75vh; object-fit:contain; border-radius:8px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">`;
-        }
-        modal.style.display = 'flex';
-    }
-
-    function closeGestionPreviewModal() {
-        const modal = document.getElementById('gestionPreviewModal');
-        if (modal) {
-            modal.style.display = 'none';
-            const body = document.getElementById('gestionPreviewModalBody');
-            if (body) body.innerHTML = '';
-        }
-        if (typeof closePreviewModal === 'function') {
-            closePreviewModal();
-        }
-    }
 </script>
 {% endblock %}

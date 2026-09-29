@@ -1,13 +1,3 @@
-{% extends 'base.html' %}
-{% block title %}Formulario Three Way Match - Vista en construcción{% endblock %}
-
-{% block content %}
-<section class="page-view active">
-    <div class="view-header" style="margin-bottom: 2rem;">
-        <h2 style="margin:0; color:var(--efintel-petroleum); font-size:1.5rem;">Formulario Three Way Match</h2>
-    </div>
-    <div class="data-card" style="padding: 2rem; text-align: center;">
-        <p>Vista en construcción</p>
-    </div>
-</section>
-{% endblock %}
+{% extends 'base.html' %}{% block content %}
+<div class="view-header"><div class="view-title"><h2>Conciliar orden, recepción y factura</h2><p>Comprueba la información antes de guardar.</p></div><a class="btn-secondary" href="{% url 'procurement:three_way_match_list' %}">Volver</a></div>
+<div class="data-card detail-card"><form method="post">{% csrf_token %}{% include 'partials/_form_grid.html' %}<button type="submit" class="btn-primary">Guardar</button></form></div>{% endblock %}

@@ -8,6 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
   <link rel="stylesheet" href="{% static 'css/workspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/design-system.css' %}">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
   <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
   <script src="https://unpkg.com/lucide@0.468.0"></script>
@@ -16,7 +17,7 @@
   <script src="https://unpkg.com/htmx-ext-ws@2.0.1/ws.js"></script>
   <meta name="csrf-token" content="{{ csrf_token }}">
 </head>
-<body class="erp-workspace">
+<body class="erp-workspace" data-density="{{ workspace_density|default:'compact' }}">
 <a class="skip-link" href="#main-content">Saltar al contenido</a>
 <button class="sidebar-shade" aria-label="Cerrar navegación" type="button" hidden></button>
 <aside class="workspace-sidebar" id="workspace-navigation" aria-label="Navegación principal">
@@ -24,7 +25,7 @@
   <nav>
   {% for group in navigation_groups %}
     <div class="nav-group"><p>{{ group.label }}</p>
-    {% for link in group.links %}<a href="{{ link.url }}" class="workspace-link{% if link.active %} selected{% endif %}" {% if link.active %}aria-current="page"{% endif %}><i data-lucide="{{ link.icon }}" aria-hidden="true"></i>{{ link.label }}</a>{% endfor %}
+    {% for link in group.links %}<a href="{{ link.url }}" class="workspace-link{% if link.active %} selected{% endif %}" {% if link.active %}aria-current="page"{% endif %}><i data-lucide="{{ link.icon }}" aria-hidden="true"></i>{{ link.label }}{% if link.badge %}<span class="nav-count" aria-label="{{ link.badge }} pendientes sin leer">{{ link.badge }}</span>{% endif %}</a>{% endfor %}
     </div>
   {% endfor %}
   </nav>
@@ -33,19 +34,22 @@
 <div class="workspace-body">
 <header class="workspace-topbar">
   <div class="topbar-context"><button id="nav-toggle" class="btn-secondary mobile-menu" aria-controls="workspace-navigation" aria-expanded="false" aria-label="Abrir navegación"><i data-lucide="menu"></i></button><span>Gestión interna <span aria-hidden="true">/</span> <strong>{{ module_title }}</strong></span></div>
-  <div class="workspace-account"><span class="account-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span><span>{{ request.user.get_full_name|default:request.user.username }}<small>{% if erp_admin %}Administración{% elif erp_finance %}Finanzas{% else %}Equipo EFINTEL{% endif %}</small></span><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn-secondary" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión"><i data-lucide="log-out"></i></button></form></div>
+  <form class="global-search" method="get" action="{% url 'global_search' %}" role="search"><label class="sr-only" for="global-search-input">Buscar en el ERP</label><i data-lucide="search" aria-hidden="true"></i><input id="global-search-input" name="q" type="search" value="{{ request.GET.q|default:'' }}" placeholder="Buscar folio, proyecto, proveedor…" minlength="2"></form>
+  <div class="workspace-account"><a href="{% url 'workspace_preferences' %}" class="account-link"><span class="account-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span><span>{{ request.user.get_full_name|default:request.user.username }}<small>{% if erp_admin %}Administración{% elif erp_finance %}Finanzas{% else %}Equipo EFINTEL{% endif %}</small></span></a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn-secondary" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión"><i data-lucide="log-out"></i></button></form></div>
 </header>
 <main id="main-content" class="main-container" tabindex="-1">
   <nav class="breadcrumbs" aria-label="Ruta de navegación"><a href="{% url 'dashboard' %}">Inicio</a><span aria-hidden="true">/</span><a href="{{ module_url }}">{{ module_title }}</a>{% if title %}<span aria-hidden="true">/</span><span>{{ title }}</span>{% endif %}</nav>
   <div id="feedback" aria-live="polite">{% for message in messages %}<div class="alert alert-{{ message.tags }}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>{% endfor %}</div>
+  {% include 'partials/saved_views.html' %}
   {% if form.errors %}<div class="alert alert-error" role="alert"><strong>No se pudo guardar. Revisa los campos indicados.</strong><ul>{% for field in form %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
   {% block content %}{% endblock %}
   {% include 'partials/pagination.html' %}
 </main>
 <footer class="workspace-footer">EFINTEL · Investigación, Desarrollo e Innovación</footer>
 </div>
-<dialog id="evidence-dialog" aria-labelledby="evidence-title"><div class="evidence-header"><h2 id="evidence-title">Vista previa de evidencia</h2><a id="evidence-download" target="_blank" rel="noopener" class="btn-secondary">Descargar</a><button class="btn-secondary" type="button" onclick="closePreviewModal()" aria-label="Cerrar vista previa">✕</button></div><div id="evidence-content"></div></dialog>
+<dialog id="evidence-dialog" aria-labelledby="evidence-title" data-pdf-mime="application/pdf"><div class="evidence-header"><h2 id="evidence-title">Vista previa de evidencia</h2><a id="evidence-download" target="_blank" rel="noopener" class="btn-secondary">Descargar</a><button class="btn-secondary" type="button" onclick="closePreviewModal()" aria-label="Cerrar vista previa">✕</button></div><div id="evidence-content"></div></dialog>
 <script src="{% static 'js/workspace.js' %}"></script>
+{% if request.user.is_authenticated %}<div hx-ext="ws" ws-connect="/ws/notifications/"><span id="notification-stream" aria-live="polite"></span></div>{% endif %}
 {% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -5,23 +5,23 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="shopping-cart" style="color:var(--efintel-blue);"></i> Catálogo de Ítems y Servicios de Compras</h2>
+      <h2><i data-lucide="shopping-cart" class="tu-611edbc9"></i> Catálogo de Ítems y Servicios de Compras</h2>
       <p>Catálogo homologado de bienes, insumos, arriendos y servicios para requisiciones u órdenes de compra.</p>
     </div>
     <div>
-      <a href="{% url 'procurement:catalog_create' %}" class="btn-primary" style="text-decoration:none;">
-        <i data-lucide="plus-circle" style="width:16px;"></i> + Nuevo Ítem de Catálogo
+      <a href="{% url 'procurement:catalog_create' %}" class="btn-primary tu-4edeb9e7" >
+        <i data-lucide="plus-circle" class="tu-3a0ec1f5"></i> + Nuevo Ítem de Catálogo
       </a>
     </div>
   </div>
 
-  <div class="filter-bar" style="margin-bottom: 1.5rem;">
-    <form method="get" class="d-flex" style="gap: 1rem; align-items: flex-end;">
-      <div class="form-group" style="flex: 1;">
+  <div class="filter-bar tu-f0b24eea" >
+    <form method="get" class="d-flex tu-78022825" >
+      <div class="form-group tu-ee3d55bf" >
         <label for="q">Buscar (Código/Nombre)</label>
         <input type="text" name="q" id="q" class="form-control" value="{{ query }}" placeholder="Ej. Laptops, CAT-001...">
       </div>
-      <div class="form-group" style="flex: 1;">
+      <div class="form-group tu-ee3d55bf" >
         <label for="category">Categoría</label>
         <select name="category" id="category" class="form-control">
           <option value="">Todas</option>
@@ -31,7 +31,7 @@
         </select>
       </div>
       <div class="form-group">
-        <button type="submit" class="btn-primary" style="height: 38px;">Filtrar</button>
+        <button type="submit" class="btn-primary tu-9f2af779" >Filtrar</button>
       </div>
     </form>
   </div>
@@ -60,7 +60,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6" style="text-align:center; padding:2rem; color:var(--text-secondary);">
+          <td colspan="6" class="tu-2353e0b9">
             No hay ítems registrados en el catálogo. <a href="{% url 'procurement:catalog_create' %}">Crear el primero</a>.
           </td>
         </tr>

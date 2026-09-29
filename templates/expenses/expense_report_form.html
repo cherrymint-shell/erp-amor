@@ -4,23 +4,23 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="file-plus" style="color:var(--efintel-blue);"></i> {{ title }}</h2>
+      <h2><i data-lucide="file-plus" class="tu-611edbc9"></i> {{ title }}</h2>
       <p>Creación y edición de informe agrupador de rendición de gastos.</p>
     </div>
     <div>
-      <a href="{% url 'expense_report_list' %}" class="btn-primary" style="background:var(--efintel-gray); text-decoration:none;">
-        <i data-lucide="arrow-left" style="width:16px;"></i> Volver
+      <a href="{% url 'expense_report_list' %}" class="btn-primary tu-a26010c7" >
+        <i data-lucide="arrow-left" class="tu-3a0ec1f5"></i> Volver
       </a>
     </div>
   </div>
 
-  <div class="data-card" style="max-width:800px; margin:0 auto; padding:2rem;">
+  <div class="data-card tu-3c8b4745" >
     <form method="post" class="modern-form">
       {% csrf_token %}
       {% include "partials/_form_grid.html" %}
-      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
-        <a href="{% url 'expense_report_list' %}" class="btn-primary" style="background:var(--efintel-gray); text-decoration:none;">Cancelar</a>
-        <button type="submit" class="btn-primary"><i data-lucide="save" style="width:16px;"></i> Guardar Informe Rendición</button>
+      <div class="tu-f7035170">
+        <a href="{% url 'expense_report_list' %}" class="btn-primary tu-a26010c7" >Cancelar</a>
+        <button type="submit" class="btn-primary"><i data-lucide="save" class="tu-3a0ec1f5"></i> Guardar Informe Rendición</button>
       </div>
     </form>
   </div>

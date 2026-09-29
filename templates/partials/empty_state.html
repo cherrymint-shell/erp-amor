@@ -1,0 +1,6 @@
+<div class="empty-state{% if card %} ui-card{% endif %}">
+  {% if icon %}<i data-lucide="{{ icon }}" aria-hidden="true"></i>{% endif %}
+  <h3>{{ heading }}</h3>
+  {% if description %}<p>{{ description }}</p>{% endif %}
+  {% if action_url and action_label %}<a class="btn-primary" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
+</div>

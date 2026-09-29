@@ -34,6 +34,10 @@
   /* Typography Tokens */
   --font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+  /* Semantic aliases used by shared workspace components. */
+  --border-color: var(--efintel-border);
+  --surface-subtle: var(--efintel-light);
+  --text-muted: var(--efintel-gray);
 }
 
 /* Base Styles & Resets */

@@ -1,0 +1,2 @@
+{% load erp %}
+{% if page_obj %}<nav class="pagination" aria-label="Paginación"><span>{{ page_obj.paginator.count }} registros · Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span><div>{% if page_obj.has_previous %}<a class="btn-secondary" href="?{% page_query page_obj.previous_page_number %}">← Anterior</a>{% endif %}{% if page_obj.has_next %}<a class="btn-secondary" href="?{% page_query page_obj.next_page_number %}">Siguiente →</a>{% endif %}</div></nav>{% endif %}

@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="form-container" style="max-width: 700px; margin: 0 auto;">
-    <div class="data-card" style="padding: 2.5rem; background: white; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-        <h2 style="color: var(--efintel-petroleum); margin-bottom: 1.5rem; border-bottom: 2px solid var(--efintel-light); padding-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+<div class="form-container tu-4a14616f" >
+    <div class="data-card tu-5308c3cc" >
+        <h2 class="tu-d2ed773d">
             <i data-lucide="layers"></i> 
             Fase de Pago / Hito para {{ project.code }} - {{ project.name }}
         </h2>
@@ -11,54 +11,54 @@
         <form method="post">
             {% csrf_token %}
             
-            <div style="display: grid; grid-template-columns: 1fr 3fr; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="tu-f36764c7">
                 <div class="form-group">
-                    <label style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">N° Fase</label>
+                    <label class="tu-0069ca42">N° Fase</label>
                     {{ form.phase_number }}
-                    {% if form.phase_number.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem;">{{ form.phase_number.errors }}</div>{% endif %}
+                    {% if form.phase_number.errors %}<div class="tu-8b9e9012">{{ form.phase_number.errors }}</div>{% endif %}
                 </div>
                 <div class="form-group">
-                    <label style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Nombre del Hito / Fase</label>
+                    <label class="tu-0069ca42">Nombre del Hito / Fase</label>
                     {{ form.name }}
-                    {% if form.name.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem;">{{ form.name.errors }}</div>{% endif %}
+                    {% if form.name.errors %}<div class="tu-8b9e9012">{{ form.name.errors }}</div>{% endif %}
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="tu-2d7c5d2a">
                 <div class="form-group">
-                    <label style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Monto Pactado (CLP)</label>
+                    <label class="tu-0069ca42">Monto Pactado (CLP)</label>
                     {{ form.planned_amount_clp }}
                 </div>
                 <div class="form-group">
-                    <label style="font-weight: 600; font-size: 0.85rem; color: #16a34a;">Ingreso Cobrado (CLP)</label>
+                    <label class="tu-0b1fa2c4">Ingreso Cobrado (CLP)</label>
                     {{ form.income_amount_clp }}
                 </div>
                 <div class="form-group">
-                    <label style="font-weight: 600; font-size: 0.85rem; color: #dc2626;">Egreso Gastado (CLP)</label>
+                    <label class="tu-d1f094ce">Egreso Gastado (CLP)</label>
                     {{ form.expense_amount_clp }}
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="tu-ed054ad0">
                 <div class="form-group">
-                    <label style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Fecha Pactada / Estimada</label>
+                    <label class="tu-0069ca42">Fecha Pactada / Estimada</label>
                     {{ form.due_date }}
                 </div>
-                <div class="form-group" style="display:flex; align-items:center; margin-top:1.5rem;">
-                    <label style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark); display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+                <div class="form-group tu-efd88456" >
+                    <label class="tu-254ba3b3">
                         {{ form.is_completed }} ¿Fase Completada?
                     </label>
                 </div>
             </div>
 
-            <div class="form-group" style="margin-bottom: 1.5rem;">
-                <label style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Descripción de Entregables / Hitos</label>
+            <div class="form-group tu-f0b24eea" >
+                <label class="tu-0069ca42">Descripción de Entregables / Hitos</label>
                 {{ form.description }}
             </div>
 
-            <div style="display: flex; gap: 1rem; justify-content: flex-end; padding-top: 1.5rem; border-top: 1px solid var(--efintel-light);">
-                <a href="{% url 'project_detail' project.id %}" class="btn-outline" style="padding: 0.6rem 1.5rem; text-decoration: none;">Cancelar</a>
-                <button type="submit" class="btn-primary" style="padding: 0.6rem 2rem; background: var(--efintel-blue);">Guardar Fase de Pago</button>
+            <div class="tu-f6c516fd">
+                <a href="{% url 'project_detail' project.id %}" class="btn-outline tu-13868a11" >Cancelar</a>
+                <button type="submit" class="btn-primary tu-1b996783" >Guardar Fase de Pago</button>
             </div>
         </form>
     </div>

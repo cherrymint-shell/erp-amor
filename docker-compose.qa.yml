@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: efintel_qa
+      POSTGRES_USER: efintel_qa
+      POSTGRES_PASSWORD: efintel_qa_local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U efintel_qa -d efintel_qa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly no --maxmemory 128mb --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python manage.py runserver 0.0.0.0:8010 --noreload
+    volumes:
+      - .:/app
+    ports:
+      - "127.0.0.1:8010:8010"
+    environment:
+      DJANGO_SETTINGS_MODULE: config.test_settings
+      TEST_DATABASE_URL: postgresql://efintel_qa:efintel_qa_local@db:5432/efintel_qa
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8010/login/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3

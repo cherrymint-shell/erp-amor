@@ -1,6 +1,5 @@
 from simple_history.models import HistoricalRecords
 from django.db import models
-from django.db.models import Q
 from django.contrib.auth.models import User
 from decimal import Decimal
 from datetime import date
@@ -8,6 +7,7 @@ import uuid
 import os
 import re
 from django.conf import settings
+from django.utils import timezone
 
 # Lazy storage selector: use local FS for Excel files (Supabase only accepts images)
 def _local_import_storage():
@@ -68,6 +68,7 @@ class CatalogModel(TimeStampedModel):
     code = models.CharField(max_length=50, unique=True, verbose_name="Código")
     name = models.CharField(max_length=200, verbose_name="Nombre")
     description = models.TextField(blank=True, verbose_name="Descripción")
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="Activo")
 
     class Meta:
         abstract = True
@@ -125,14 +126,17 @@ class ProjectAlias(models.Model):
             self.project.code.casefold(), self.project.name.casefold()
         }:
             raise ValidationError({'value': 'El alias no puede repetir el código o nombre del proyecto.'})
-        if Project.objects.exclude(pk=self.project_id).filter(
-            Q(code__iexact=self.value) | Q(name__iexact=self.value)
-        ).exists():
+        normalized_value = self.value.casefold()
+        project_values = Project.objects.exclude(pk=self.project_id).values_list('code', 'name')
+        if any(
+            normalized_value in (code.casefold(), name.casefold())
+            for code, name in project_values
+        ):
             raise ValidationError({'value': 'Este alias ya coincide con un código o nombre de otro proyecto.'})
-        aliases = ProjectAlias.objects.filter(value__iexact=self.value)
+        aliases = ProjectAlias.objects.all()
         if self.pk:
             aliases = aliases.exclude(pk=self.pk)
-        if aliases.exists():
+        if any(alias.casefold() == normalized_value for alias in aliases.values_list('value', flat=True)):
             raise ValidationError({'value': 'Este alias ya está asignado a otro proyecto.'})
 
     def save(self, *args, **kwargs):
@@ -206,6 +210,8 @@ class Vendor(TimeStampedModel):
     
     payment_terms = models.IntegerField(default=30, verbose_name="Plazo de Pago (Días)")
     
+    needs_review = models.BooleanField(default=False, verbose_name="Pendiente de revisión humana")
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="Activo")
 
     def __str__(self):
         return f"{self.rut} - {self.name}"
@@ -280,6 +286,19 @@ class Expense(TimeStampedModel):
     date = models.DateField(verbose_name="Fecha del Gasto")
     
     vendor = models.ForeignKey(Vendor, on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses', verbose_name="Proveedor / Emisor")
+    vendor_name = models.CharField(max_length=200, blank=True, default='', verbose_name="Nombre de proveedor importado")
+    responsible_name = models.CharField(max_length=200, blank=True, default='', verbose_name="Responsable importado")
+    tax_type_source = models.CharField(max_length=50, blank=True, default='', verbose_name="Tipo de impuesto original")
+    needs_review = models.BooleanField(default=False, verbose_name="Pendiente de revisión")
+    review_notes = models.TextField(blank=True, default='', verbose_name="Observaciones de revisión")
+    is_archived = models.BooleanField(default=False, db_index=True, verbose_name="Archivado")
+    archived_at = models.DateTimeField(null=True, blank=True, editable=False)
+    archived_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='archived_expenses', editable=False,
+    )
+    import_source_hash = models.CharField(max_length=64, blank=True, default='', db_index=True, editable=False)
+    import_source_row = models.PositiveIntegerField(null=True, blank=True, editable=False)
     
     region = models.CharField(max_length=100, blank=True, null=True, verbose_name="Región (Chile)")
     comuna = models.CharField(max_length=100, blank=True, null=True, verbose_name="Comuna")
@@ -296,8 +315,6 @@ class Expense(TimeStampedModel):
     
     rejection_reason = models.TextField(blank=True, null=True, verbose_name="Motivo de Observación/Rechazo")
     paid_at = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de Pago")
-
-
 
     def clean(self):
         super().clean()
@@ -346,6 +363,12 @@ class Expense(TimeStampedModel):
     class Meta:
         verbose_name = "Gasto"
         verbose_name_plural = "Gastos"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['import_source_hash', 'import_source_row'],
+                name='unique_expense_import_source_row',
+            ),
+        ]
         indexes = [
             # Indexes for high-volume dashboard filtering
             models.Index(fields=['date'], name='idx_expense_date'),
@@ -374,6 +397,7 @@ class ExpenseImportJob(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
     row_count = models.PositiveIntegerField(default=0)
     valid_rows = models.PositiveIntegerField(default=0)
+    review_rows = models.PositiveIntegerField(default=0)
     imported_count = models.PositiveIntegerField(default=0)
     errors = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -544,6 +568,116 @@ class AuditLog(models.Model):
         ordering = ['-timestamp']
         verbose_name = "Log de Auditoría (SAP CDHDR/CDPOS)"
         verbose_name_plural = "Logs de Auditoría"
+
+
+class SavedView(models.Model):
+    class Module(models.TextChoices):
+        FINANCE = 'finance', 'Finanzas y proyectos'
+        PROCUREMENT = 'procurement', 'Compras'
+        PAYROLL = 'payroll', 'Remuneraciones'
+        TALENT = 'talent', 'Talento'
+        ADMIN = 'admin', 'Administración'
+
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='saved_views')
+    module = models.CharField(max_length=20, choices=Module.choices, db_index=True)
+    route_name = models.CharField(max_length=100)
+    name = models.CharField(max_length=80)
+    query_params = models.JSONField(default=dict, blank=True)
+    is_default = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if not isinstance(self.query_params, dict):
+            raise ValidationError({'query_params': 'Los filtros deben ser un objeto válido.'})
+        super().save(*args, **kwargs)
+        if self.is_default:
+            SavedView.objects.filter(owner=self.owner, module=self.module, is_default=True).exclude(pk=self.pk).update(is_default=False)
+
+    class Meta:
+        ordering = ['module', 'name']
+        constraints = [
+            models.UniqueConstraint(fields=['owner', 'module', 'name'], name='unique_saved_view_name'),
+        ]
+
+
+class WorkspacePreference(models.Model):
+    class Density(models.TextChoices):
+        COMPACT = 'compact', 'Compacta'
+        COMFORTABLE = 'comfortable', 'Cómoda'
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='workspace_preference')
+    density = models.CharField(max_length=20, choices=Density.choices, default=Density.COMPACT)
+    start_module = models.CharField(max_length=20, choices=SavedView.Module.choices, blank=True, default='')
+    default_saved_view = models.ForeignKey(SavedView, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Preferencia del espacio de trabajo'
+        verbose_name_plural = 'Preferencias del espacio de trabajo'
+
+
+class WorkNotification(models.Model):
+    class Module(models.TextChoices):
+        FINANCE = 'FINANCE', 'Finanzas y proyectos'
+        PROCUREMENT = 'PROCUREMENT', 'Compras'
+        PAYROLL = 'PAYROLL', 'Remuneraciones'
+        TALENT = 'TALENT', 'Talento'
+        SYSTEM = 'SYSTEM', 'Sistema'
+
+    class Priority(models.TextChoices):
+        LOW = 'LOW', 'Baja'
+        MEDIUM = 'MEDIUM', 'Media'
+        HIGH = 'HIGH', 'Alta'
+        CRITICAL = 'CRITICAL', 'Crítica'
+
+    class Status(models.TextChoices):
+        UNREAD = 'UNREAD', 'No leída'
+        READ = 'READ', 'Leída'
+        RESOLVED = 'RESOLVED', 'Resuelta'
+
+    recipient = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='work_notifications',
+        verbose_name="Destinatario",
+    )
+    module = models.CharField(max_length=20, choices=Module.choices, db_index=True)
+    kind = models.CharField(max_length=50, db_index=True)
+    priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM, db_index=True)
+    title = models.CharField(max_length=180)
+    message = models.TextField(blank=True)
+    target_url = models.CharField(max_length=500)
+    entity_type = models.CharField(max_length=80)
+    entity_id = models.CharField(max_length=100)
+    dedupe_key = models.CharField(max_length=190, unique=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.UNREAD, db_index=True)
+    due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def mark_read(self):
+        if self.status == self.Status.UNREAD:
+            self.status = self.Status.READ
+            self.read_at = timezone.now()
+            self.save(update_fields=['status', 'read_at', 'updated_at'])
+
+    def resolve(self):
+        if self.status != self.Status.RESOLVED:
+            self.status = self.Status.RESOLVED
+            self.resolved_at = timezone.now()
+            self.save(update_fields=['status', 'resolved_at', 'updated_at'])
+
+    class Meta:
+        ordering = ['due_at', '-created_at']
+        indexes = [
+            models.Index(fields=['recipient', 'status', 'module'], name='idx_work_inbox'),
+        ]
+        verbose_name = "Pendiente y alerta"
+        verbose_name_plural = "Pendientes y alertas"
 
 
 class SystemSetting(models.Model):

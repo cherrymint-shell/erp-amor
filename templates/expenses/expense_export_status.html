@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% if job.status == 'QUEUED' or job.status == 'RUNNING' %}<meta http-equiv="refresh" content="4">{% endif %}
+<section class="tu-780f6012">
+    <header class="tu-37863d8e">
+        <h2 class="tu-4a66e812">Exportación de gastos</h2>
+        <p class="tu-5dca4e74">Estado: {{ job.get_status_display }}</p>
+    </header>
+    {% if job.status == 'QUEUED' or job.status == 'RUNNING' %}
+        <p>Estamos preparando el archivo. Esta página se actualizará automáticamente.</p>
+    {% elif job.status == 'SUCCEEDED' %}
+        <p>El archivo está listo.</p>
+        <a class="btn-primary" href="{% url 'expense_export_job_download' job.pk %}">Descargar XLSX</a>
+    {% else %}
+        <p>{{ job.error|default:'No se pudo generar el archivo.' }}</p>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+{% include 'partials/page_header.html' with header_id='preferences-title' heading='Preferencias del espacio de trabajo' description='Configura la densidad visual y el módulo que quieres destacar al iniciar.' icon='sliders-horizontal' %}
+<div class="ui-card preferences-card">
+  <div class="ui-card__body">
+    <form method="post" class="modern-form form-grid">
+      {% csrf_token %}
+      <div class="form-field"><label for="density" class="form-label">Densidad</label><select id="density" name="density" class="form-control">{% for value,label in densities %}<option value="{{ value }}" {% if preference.density == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><small class="field-help">Compacta muestra más información; cómoda aumenta el espacio entre controles.</small></div>
+      <div class="form-field"><label for="start-module" class="form-label">Módulo inicial destacado</label><select id="start-module" name="start_module" class="form-control"><option value="">Según mi rol</option>{% for value,label in modules %}<option value="{{ value }}" {% if preference.start_module == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="form-field form-field--wide form-actions"><button type="submit" class="btn-primary">Guardar preferencias</button><a href="{% url 'dashboard' %}" class="btn-secondary">Volver</a></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

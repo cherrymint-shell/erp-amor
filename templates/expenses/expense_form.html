@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="form-container" style="max-width: 800px; margin: 0 auto;">
-    <div class="data-card" style="padding: 2.5rem; background: white; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03);">
-        <h2 style="color: var(--efintel-petroleum); margin-bottom: 2rem; border-bottom: 2px solid var(--efintel-light); padding-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+<div class="form-container tu-6b0c1363" >
+    <div class="data-card tu-35da7c05" >
+        <h2 class="tu-16ae979d">
             <i data-lucide="{% if form.instance.pk %}edit-3{% else %}plus-circle{% endif %}"></i> 
             {% if form.instance.pk %}Modificar Gasto Registrado{% else %}Registro de Nueva Erogación{% endif %}
         </h2>
@@ -11,167 +11,174 @@
         <form method="post" enctype="multipart/form-data" x-data="expenseForm()">
             {% csrf_token %}
             
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
-                <div class="form-group" style="position: relative;">
-                    <label for="{{ form.project.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Centro de Costo / Proyecto</label>
-                    <div class="custom-select-wrapper" style="position: relative;">
+            <div class="tu-f061012c">
+                <div class="form-group tu-50666a57" >
+                    <label for="{{ form.project.id_for_label }}" class="tu-0069ca42">Centro de Costo / Proyecto</label>
+                    <div class="custom-select-wrapper tu-50666a57" >
                         {{ form.project }}
                         <input type="text" id="project-search-input" placeholder="Escriba código o nombre del proyecto..." autocomplete="off">
-                        <div id="project-dropdown-list" class="custom-dropdown-list" style="display: none; position: absolute; background: white; border: 1px solid var(--efintel-border); border-radius: 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; z-index: 1000; max-height: 250px; overflow-y: auto; margin-top: 4px; box-sizing: border-box;">
+                        <div id="project-dropdown-list" class="custom-dropdown-list tu-2dd04166" >
                             <!-- Items dynamically populated -->
                         </div>
                     </div>
-                    {% if form.project.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.project.errors }}</div>{% endif %}
+                    {% if form.project.errors %}<div class="tu-2604139c">{{ form.project.errors }}</div>{% endif %}
                 </div>
 
-                <div class="form-group" style="position: relative;">
-                    <label for="{{ form.category.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Categoría Contable</label>
-                    <div class="custom-select-wrapper" style="position: relative;">
+                <div class="form-group tu-50666a57" >
+                    <label for="{{ form.category.id_for_label }}" class="tu-0069ca42">Categoría Contable</label>
+                    <div class="custom-select-wrapper tu-50666a57" >
                         {{ form.category }}
                         <input type="text" id="category-search-input" placeholder="Escriba código o nombre para buscar..." autocomplete="off">
-                        <div id="category-dropdown-list" class="custom-dropdown-list" style="display: none; position: absolute; background: white; border: 1px solid var(--efintel-border); border-radius: 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; z-index: 1000; max-height: 250px; overflow-y: auto; margin-top: 4px; box-sizing: border-box;">
+                        <div id="category-dropdown-list" class="custom-dropdown-list tu-2dd04166" >
                             <!-- Items dynamically populated -->
                         </div>
                     </div>
-                    {% if form.category.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.category.errors }}</div>{% endif %}
+                    {% if form.category.errors %}<div class="tu-2604139c">{{ form.category.errors }}</div>{% endif %}
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+            <div class="form-group tu-bece3558" >
+                <label for="{{ form.purchase_order.id_for_label }}" class="tu-c3432e4a">Orden de Compra (opcional)</label>
+                {{ form.purchase_order }}
+                <small class="tu-75658620">Solo se muestran órdenes no canceladas del proyecto y proveedor seleccionados.</small>
+                {% if form.purchase_order.errors %}<div class="tu-3cb8fe59">{{ form.purchase_order.errors }}</div>{% endif %}
+            </div>
+
+            <div class="tu-f061012c">
                 <div class="form-group">
-                    <label for="{{ form.amount_clp.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Monto Neto (CLP)</label>
+                    <label for="{{ form.amount_clp.id_for_label }}" class="tu-0069ca42">Monto Neto (CLP)</label>
                     {{ form.amount_clp }}
-                    {% if form.amount_clp.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.amount_clp.errors }}</div>{% endif %}
+                    {% if form.amount_clp.errors %}<div class="tu-2604139c">{{ form.amount_clp.errors }}</div>{% endif %}
                 </div>
 
                 <div class="form-group">
-                    <label for="{{ form.tax_type.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Tipo de Impuesto</label>
+                    <label for="{{ form.tax_type.id_for_label }}" class="tu-0069ca42">Tipo de Impuesto</label>
                     {{ form.tax_type }}
-                    {% if form.tax_type.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.tax_type.errors }}</div>{% endif %}
+                    {% if form.tax_type.errors %}<div class="tu-2604139c">{{ form.tax_type.errors }}</div>{% endif %}
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+            <div class="tu-f061012c">
                 <div class="form-group">
-                    <label for="{{ form.tax_amount_clp.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Monto Impuesto (CLP)</label>
+                    <label for="{{ form.tax_amount_clp.id_for_label }}" class="tu-0069ca42">Monto Impuesto (CLP)</label>
                     {{ form.tax_amount_clp }}
-                    {% if form.tax_amount_clp.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.tax_amount_clp.errors }}</div>{% endif %}
+                    {% if form.tax_amount_clp.errors %}<div class="tu-2604139c">{{ form.tax_amount_clp.errors }}</div>{% endif %}
                 </div>
 
                 <div class="form-group">
-                    <label for="{{ form.total_amount_clp.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Monto Total (CLP)</label>
+                    <label for="{{ form.total_amount_clp.id_for_label }}" class="tu-0069ca42">Monto Total (CLP)</label>
                     {{ form.total_amount_clp }}
-                    <small style="color: var(--efintel-gray); font-size: 0.7rem;">El equivalente en USD será calculado automáticamente por el sistema.</small>
-                    {% if form.total_amount_clp.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.total_amount_clp.errors }}</div>{% endif %}
+                    <small class="tu-1f503d04">El equivalente en USD será calculado automáticamente por el sistema.</small>
+                    {% if form.total_amount_clp.errors %}<div class="tu-2604139c">{{ form.total_amount_clp.errors }}</div>{% endif %}
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+            <div class="tu-f061012c">
                 <div class="form-group">
-                    <label for="{{ form.currency.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Moneda Original</label>
+                    <label for="{{ form.currency.id_for_label }}" class="tu-0069ca42">Moneda Original</label>
                     {{ form.currency }}
-                    {% if form.currency.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.currency.errors }}</div>{% endif %}
+                    {% if form.currency.errors %}<div class="tu-2604139c">{{ form.currency.errors }}</div>{% endif %}
                 </div>
 
-                <div class="form-group" style="background:#f8fafc; padding:0.75rem; border-radius:6px; border:1px solid #e2e8f0;">
-                    <label style="font-weight: 700; font-size: 0.85rem; color: var(--efintel-petroleum); display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+                <div class="form-group tu-c716fd41" >
+                    <label class="tu-3d51a401">
                         {{ form.is_reimbursement }} ¿Es Rendición de Gastos?
                     </label>
-                    <div id="responsible-person-container" style="margin-top:0.5rem;" x-show="isReimbursement" x-transition x-cloak>
-                        <label for="{{ form.responsible_person.id_for_label }}" style="font-weight: 600; font-size: 0.75rem; color: var(--efintel-dark);">Responsable de Rendición</label>
+                    <div id="responsible-person-container"  x-show="isReimbursement" x-transition x-cloak class="tu-c9ef2a58">
+                        <label for="{{ form.responsible_person.id_for_label }}" class="tu-38e27994">Responsable de Rendición</label>
                         {{ form.responsible_person }}
-                        <small style="color:var(--efintel-gray); font-size:0.68rem; display:block;">Si NO es rendición, se imputa directamente al Centro de Costos I+D+i.</small>
+                        <small class="tu-ba959964">Si NO es rendición, se imputa directamente al Centro de Costos I+D+i.</small>
                     </div>
-                    {% if form.responsible_person.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.responsible_person.errors }}</div>{% endif %}
+                    {% if form.responsible_person.errors %}<div class="tu-2604139c">{{ form.responsible_person.errors }}</div>{% endif %}
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+            <div class="tu-f061012c">
                 <div class="form-group">
-                    <label for="{{ form.date.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Fecha de Emisión / Gasto</label>
+                    <label for="{{ form.date.id_for_label }}" class="tu-0069ca42">Fecha de Emisión / Gasto</label>
                     {{ form.date }}
-                    {% if form.date.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.date.errors }}</div>{% endif %}
+                    {% if form.date.errors %}<div class="tu-2604139c">{{ form.date.errors }}</div>{% endif %}
                 </div>
 
                 <div class="form-group">
-                    <label for="{{ form.vendor.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Proveedor (Opcional)</label>
+                    <label for="{{ form.vendor.id_for_label }}" class="tu-0069ca42">Proveedor (Opcional)</label>
                     {{ form.vendor }}
-                    <div style="margin-top: 0.5rem;">
-                        <label style="font-size: 0.75rem; display: flex; align-items: center; gap: 0.35rem; cursor: pointer; color: var(--efintel-blue); font-weight: 600;">
-                            <input type="checkbox" id="toggle-new-vendor" style="width: auto; margin: 0; cursor: pointer;" x-model="isNewVendor"> Registrar un nuevo proveedor
+                    <div class="tu-0dc8cc62">
+                        <label class="tu-563abb85">
+                            <input type="checkbox" id="toggle-new-vendor"  x-model="isNewVendor" class="tu-f9f278fa"> Registrar un nuevo proveedor
                         </label>
                     </div>
-                    {% if form.vendor.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.vendor.errors }}</div>{% endif %}
+                    {% if form.vendor.errors %}<div class="tu-2604139c">{{ form.vendor.errors }}</div>{% endif %}
                 </div>
             </div>
 
-            <div id="new-vendor-fields" x-show="isNewVendor" x-transition x-cloak style="grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; background: #f0fdf4; padding: 1.25rem; border-radius: 6px; border: 1px solid #bbf7d0; box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.05); align-items: end; display: grid;">
-                <div class="form-group" style="display:flex; flex-direction:column;">
-                    <label for="id_new_vendor_rut" style="font-weight: 600; font-size: 0.85rem; color: #166534; margin-bottom: 0.35rem;">RUT del Nuevo Proveedor</label>
+            <div id="new-vendor-fields" x-show="isNewVendor" x-transition x-cloak class="tu-d8e9becb">
+                <div class="form-group tu-a096f1dc" >
+                    <label for="id_new_vendor_rut" class="tu-339f8696">RUT del Nuevo Proveedor</label>
                     {{ form.new_vendor_rut }}
-                    <small style="color: #166534; opacity: 0.7; font-size: 0.7rem; margin-top: 0.25rem;">Ej: 12.345.678-9</small>
-                    {% if form.new_vendor_rut.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.new_vendor_rut.errors }}</div>{% endif %}
+                    <small class="tu-942e9897">Ej: 12.345.678-9</small>
+                    {% if form.new_vendor_rut.errors %}<div class="tu-2604139c">{{ form.new_vendor_rut.errors }}</div>{% endif %}
                 </div>
-                <div class="form-group" style="display:flex; flex-direction:column;">
-                    <label for="id_new_vendor_name" style="font-weight: 600; font-size: 0.85rem; color: #166534; margin-bottom: 0.35rem;">Nombre / Razón Social</label>
+                <div class="form-group tu-a096f1dc" >
+                    <label for="id_new_vendor_name" class="tu-339f8696">Nombre / Razón Social</label>
                     {{ form.new_vendor_name }}
-                    <small style="color: #166534; opacity: 0.7; font-size: 0.7rem; margin-top: 0.25rem;">Nombre legal del proveedor</small>
-                    {% if form.new_vendor_name.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.new_vendor_name.errors }}</div>{% endif %}
+                    <small class="tu-942e9897">Nombre legal del proveedor</small>
+                    {% if form.new_vendor_name.errors %}<div class="tu-2604139c">{{ form.new_vendor_name.errors }}</div>{% endif %}
                 </div>
-                <div class="form-group" style="display:flex; flex-direction:column;">
-                    <label for="id_new_vendor_provider_type" style="font-weight: 600; font-size: 0.85rem; color: #166534; margin-bottom: 0.35rem;">Tipo de Proveedor</label>
+                <div class="form-group tu-a096f1dc" >
+                    <label for="id_new_vendor_provider_type" class="tu-339f8696">Tipo de Proveedor</label>
                     {{ form.new_vendor_provider_type }}
-                    <small style="color: #166534; opacity: 0.7; font-size: 0.7rem; margin-top: 0.25rem;">Bienes o Servicios</small>
-                    {% if form.new_vendor_provider_type.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.new_vendor_provider_type.errors }}</div>{% endif %}
+                    <small class="tu-942e9897">Bienes o Servicios</small>
+                    {% if form.new_vendor_provider_type.errors %}<div class="tu-2604139c">{{ form.new_vendor_provider_type.errors }}</div>{% endif %}
                 </div>
             </div>
 
-            <div class="form-group" style="margin-bottom: 1.5rem;">
-                <label for="{{ form.description.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Detalle de Imputación (Justificación)</label>
+            <div class="form-group tu-f0b24eea" >
+                <label for="{{ form.description.id_for_label }}" class="tu-0069ca42">Detalle de Imputación (Justificación)</label>
                 {{ form.description }}
-                {% if form.description.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.description.errors }}</div>{% endif %}
+                {% if form.description.errors %}<div class="tu-2604139c">{{ form.description.errors }}</div>{% endif %}
             </div>
 
-            <div class="form-group" style="margin-bottom: 1.5rem; background: #f8fafc; padding: 1.5rem; border-radius: 6px; border: 1px solid var(--efintel-border);">
-                <label style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-petroleum); display:flex; align-items:center; gap:0.3rem; margin-bottom: 0.75rem;"><i data-lucide="paperclip" style="width:14px;"></i> Evidencias Adjuntas (Boletas / Facturas)</label>
+            <div class="form-group tu-433b48b2" >
+                <label class="tu-de55ea1d"><i data-lucide="paperclip" class="tu-99d755a0"></i> Evidencias Adjuntas (Boletas / Facturas)</label>
                 
                 
                 <!-- Simple & Reliable File Upload -->
-                <div style="margin-bottom: 0.75rem;">
-                    <label for="id_receipt" style="display:block; font-size: 0.85rem; font-weight: 600; color: var(--efintel-petroleum); margin-bottom: 0.5rem;">
+                <div class="tu-b57afc0a">
+                    <label for="id_receipt" class="tu-e6bb7c9f">
                         Adjuntar Evidencia(s) (Boleta / Factura)
                     </label>
-                    <div style="border: 2px dashed var(--efintel-blue); border-radius: 6px; padding: 1.5rem; background: #f8fafc;">
+                    <div class="tu-6d498167">
                         {{ form.receipt }}
-                        <div style="margin-top: 0.5rem; font-size: 0.7rem; color: var(--efintel-gray);">
+                        <div class="tu-70df9a46">
                             Formatos aceptados: PDF, PNG, JPG, JPEG. Puede seleccionar múltiples archivos manteniendo presionada la tecla Ctrl (o Cmd en Mac).
                         </div>
                     </div>
                 </div>
                 
-                {% if form.receipt.errors %}<div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.receipt.errors }}</div>{% endif %}
+                {% if form.receipt.errors %}<div class="tu-2604139c">{{ form.receipt.errors }}</div>{% endif %}
 
                 
                 {% if form.instance.pk and form.instance.documents.all %}
-                    <div style="margin-top: 1.25rem; border-top: 1px solid #e2e8f0; padding-top: 0.75rem;">
-                        <strong style="font-size: 0.8rem; color: var(--efintel-petroleum); display: block; margin-bottom: 0.5rem;">Documentos Adjuntos Actuales:</strong>
-                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    <div class="tu-708d305d">
+                        <strong class="tu-0fe2d799">Documentos Adjuntos Actuales:</strong>
+                        <div class="tu-8d40ed24">
                             {% for doc in form.instance.documents.all %}
-                                <div class="document-row" id="doc-row-{{ doc.id }}" style="display: flex; justify-content: space-between; align-items: center; background: white; padding: 0.5rem 0.75rem; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 0.8rem;">
-                                    <span style="font-weight: 500; color: var(--efintel-dark); display: flex; align-items: center; gap: 0.5rem;">
+                                <div class="document-row tu-e24d268b" id="doc-row-{{ doc.id }}" >
+                                    <span class="tu-16f18933">
                                         {% if doc.is_pdf or ".pdf" in doc.file.name|lower %}
-                                            <i data-lucide="file-text" style="width: 22px; height: 22px; color: #ef4444; cursor: pointer;" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', true)"></i>
+                                            <i data-lucide="file-text"  onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', true)" class="tu-b283c239"></i>
                                         {% else %}
-                                            <img src="{{ doc.file.url }}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1; cursor: pointer;" alt="thumbnail" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', false)">
+                                            <img src="{{ doc.file.url }}"  alt="thumbnail" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', false)" class="tu-73698132">
                                         {% endif %}
-                                        <a href="javascript:void(0);" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})" style="color: var(--efintel-blue); text-decoration: none;" title="Ver vista previa de evidencia">{{ doc.title|default:doc.file.name }}</a>
+                                        <a href="javascript:void(0);" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})"  title="Ver vista previa de evidencia" class="tu-7c2a8845">{{ doc.title|default:doc.file.name }}</a>
                                     </span>
-                                    <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                        <button type="button" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})" style="background: none; border: none; color: var(--efintel-blue); cursor: pointer; display: flex; align-items: center; padding: 0.2rem;" title="Previsualizar evidencia">
-                                            <i data-lucide="eye" style="width: 15px;"></i>
+                                    <div class="tu-bc95c626">
+                                        <button type="button" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|default:doc.file.name|escapejs }}', {% if doc.is_pdf or '.pdf' in doc.file.name|lower %}true{% else %}false{% endif %})"  title="Previsualizar evidencia" class="tu-8b6ebfdc">
+                                            <i data-lucide="eye" class="tu-2fb7e60c"></i>
                                         </button>
-                                        <button type="button" onclick="deleteDocument(event, {{ doc.id }})" style="background: none; border: none; color: var(--efintel-danger); cursor: pointer; display: flex; align-items: center; padding: 0.2rem;" title="Eliminar evidencia">
-                                            <i data-lucide="trash-2" style="width: 15px;"></i>
+                                        <button type="button" onclick="deleteDocument(event, {{ doc.id }})"  title="Eliminar evidencia" class="tu-1c60bdac">
+                                            <i data-lucide="trash-2" class="tu-2fb7e60c"></i>
                                         </button>
                                     </div>
                                 </div>
@@ -182,51 +189,51 @@
             </div>
 
             <!-- Requerimiento 14: El apartado de vehículo SOLO aplica para erogaciones de Combustible (3101) -->
-            <div id="vehicle-log-container" style="display: none; margin-bottom: 2rem; background: #fffbebfb; padding: 1.5rem; border-radius: 8px; border: 1px solid #fef3c7;">
-                <h4 style="margin: 0 0 1rem 0; font-size: 0.9rem; color: #92400e; display:flex; align-items:center; gap:0.4rem;">
-                    <i data-lucide="car" style="width:16px;"></i> Informes Bitácora de Vehículo y Combustible (Requerido para Categoría Combustibles)
+            <div id="vehicle-log-container" class="tu-9be2a8ed">
+                <h4 class="tu-36585552">
+                    <i data-lucide="car" class="tu-3a0ec1f5"></i> Informes Bitácora de Vehículo y Combustible (Requerido para Categoría Combustibles)
                 </h4>
                 
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div class="tu-d5477c2b">
                     <div class="form-group">
-                        <label for="{{ form.vehicle_ownership.id_for_label }}" style="font-size: 0.75rem; font-weight: 600; color:#92400e;">Modalidad / Vehículo</label>
+                        <label for="{{ form.vehicle_ownership.id_for_label }}" class="tu-340a48de">Modalidad / Vehículo</label>
                         {{ form.vehicle_ownership }}
                     </div>
                     <div class="form-group">
-                        <label style="font-size: 0.75rem; font-weight: 600; color:#92400e;">Patente Vehículo</label>
+                        <label class="tu-340a48de">Patente Vehículo</label>
                         {{ form.v_license_plate }}
                     </div>
                     <div class="form-group">
-                        <label style="font-size: 0.75rem; font-weight: 600; color:#92400e;">Conductor / Responsable</label>
+                        <label class="tu-340a48de">Conductor / Responsable</label>
                         {{ form.v_driver_name }}
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 1rem;">
+                <div class="tu-906e4fad">
                     <div class="form-group">
-                        <label style="font-size: 0.75rem; font-weight: 600; color:#92400e;">Odómetro Inicial (KM)</label>
+                        <label class="tu-340a48de">Odómetro Inicial (KM)</label>
                         {{ form.v_odometer_start }}
                     </div>
                     <div class="form-group">
-                        <label style="font-size: 0.75rem; font-weight: 600; color:#92400e;">Odómetro Final (KM)</label>
+                        <label class="tu-340a48de">Odómetro Final (KM)</label>
                         {{ form.v_odometer_end }}
                     </div>
                     <div class="form-group">
-                        <label style="font-size: 0.75rem; font-weight: 600; color:#92400e;">Origen</label>
+                        <label class="tu-340a48de">Origen</label>
                         {{ form.v_route_origin }}
                     </div>
                     <div class="form-group">
-                        <label style="font-size: 0.75rem; font-weight: 600; color:#92400e;">Destino / Faena</label>
+                        <label class="tu-340a48de">Destino / Faena</label>
                         {{ form.v_route_destination }}
                     </div>
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; background: var(--efintel-light); padding: 1.25rem; border-radius: 6px;">
-                <h4 style="grid-column: 1 / -1; margin: 0 0 0.75rem 0; font-size: 0.85rem; color: var(--efintel-petroleum); display:flex; align-items:center; gap:0.3rem;"><i data-lucide="map-pin" style="width:14px;"></i> Ubiación Geográfica Operativa (Opcional)</h4>
+            <div class="tu-5d95e9ad">
+                <h4 class="tu-74bdfd68"><i data-lucide="map-pin" class="tu-99d755a0"></i> Ubiación Geográfica Operativa (Opcional)</h4>
                 
                 <div class="form-group">
-                    <label for="{{ form.region.id_for_label }}" style="font-size: 0.75rem; font-weight: 600;">Región Operativa</label>
+                    <label for="{{ form.region.id_for_label }}" class="tu-f01019e8">Región Operativa</label>
                     <select name="region" id="id_region" x-model="selectedRegion" @change="updateComunas()">
                         <option value="">--- Seleccione Región ---</option>
                         <template x-for="(communes, regionName) in regionsData" :key="regionName">
@@ -235,7 +242,7 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="{{ form.comuna.id_for_label }}" style="font-size: 0.75rem; font-weight: 600;">Comuna</label>
+                    <label for="{{ form.comuna.id_for_label }}" class="tu-f01019e8">Comuna</label>
                     <select name="comuna" id="id_comuna" x-model="selectedComuna">
                         <option value="">--- Seleccione Comuna ---</option>
                         <template x-for="comunaName in availableComunas" :key="comunaName">
@@ -245,22 +252,20 @@
                 </div>
             </div>
 
-            <div style="display: flex; gap: 1rem; justify-content: flex-end; border-top: 1px solid var(--efintel-border); padding-top: 1.5rem;">
-                <a href="{% url 'expense_list' %}" class="btn-outline" style="padding: 0.75rem 1.5rem; text-decoration: none; color: var(--efintel-gray);">Cancelar</a>
-                <button type="submit" class="btn-primary" style="padding: 0.75rem 2rem; background: var(--efintel-blue); font-weight: 600;">
-                    <i data-lucide="save" style="width: 16px; margin-right: 6px;"></i> Guardar Registro
+            <div class="tu-37d8cad6">
+                <a href="{% url 'expense_list' %}" class="btn-outline tu-a90bb977" >Cancelar</a>
+                <button type="submit" class="btn-primary tu-ca70d345" >
+                    <i data-lucide="save" class="tu-2554bfbb"></i> Guardar Registro
                 </button>
             </div>
         </form>
     </div>
 </div>
 
+{% include 'partials/timeline.html' %}
+
 <!-- Chilean regions JSON data -->
 {{ regions_communes_json|json_script:'regions-communes-data' }}
-
-<style>
-  [x-cloak] { display: none !important; }
-</style>
 
 <script>
     document.addEventListener('alpine:init', () => {
@@ -398,7 +403,7 @@
         function renderList(filteredOptions) {
             dropdownList.innerHTML = '';
             if (filteredOptions.length === 0) {
-                dropdownList.innerHTML = '<div style="padding: 0.65rem; color: var(--efintel-gray); font-size: 0.85rem; text-align: center;">No se encontraron categorías</div>';
+                dropdownList.innerHTML = '<div class="tu-ec3eb4c6">No se encontraron categorías</div>';
                 return;
             }
             
@@ -486,7 +491,7 @@
         function renderProjectList(filteredOptions) {
             projectDropdownList.innerHTML = '';
             if (filteredOptions.length === 0) {
-                projectDropdownList.innerHTML = '<div style="padding: 0.65rem; color: var(--efintel-gray); font-size: 0.85rem; text-align: center;">No se encontraron proyectos</div>';
+                projectDropdownList.innerHTML = '<div class="tu-ec3eb4c6">No se encontraron proyectos</div>';
                 return;
             }
 
@@ -548,6 +553,32 @@
             const filtered = projectOptions.filter(opt => opt.text.toLowerCase().includes(query));
             renderProjectList(filtered);
         });
+
+        const purchaseOrderSelect = document.getElementById('id_purchase_order');
+        const vendorSelect = document.getElementById('id_vendor');
+        async function refreshPurchaseOrders() {
+            if (!purchaseOrderSelect) return;
+            const currentValue = purchaseOrderSelect.value;
+            purchaseOrderSelect.innerHTML = '<option value="">Sin Orden de Compra</option>';
+            if (!projectSelect.value) return;
+            const params = vendorSelect?.value ? `?vendor=${encodeURIComponent(vendorSelect.value)}` : '';
+            try {
+                const response = await fetch(`/api/proyectos/${encodeURIComponent(projectSelect.value)}/ordenes-compra/${params}`);
+                if (!response.ok) return;
+                const data = await response.json();
+                data.orders.forEach(order => {
+                    const option = document.createElement('option');
+                    option.value = order.id;
+                    option.textContent = order.code;
+                    option.selected = String(order.id) === currentValue;
+                    purchaseOrderSelect.appendChild(option);
+                });
+            } catch (error) {
+                console.error('No se pudieron cargar las órdenes de compra.');
+            }
+        }
+        projectSelect.addEventListener('change', refreshPurchaseOrders);
+        vendorSelect?.addEventListener('change', refreshPurchaseOrders);
 
         document.addEventListener('click', (e) => {
             if (!projectSearchInput.contains(e.target) && !projectDropdownList.contains(e.target)) {
@@ -691,8 +722,8 @@
         Swal.fire({
             icon: 'error',
             title: 'Error de Validación',
-            html: `<p style="text-align: left; margin-bottom: 0.5rem; font-weight:600;">Ocurrieron errores al procesar el formulario:</p>
-                   <ul style="text-align: left; margin-top: 0; color: #ef4444; font-size: 0.85rem;">
+            html: `<p class="tu-61d26311">Ocurrieron errores al procesar el formulario:</p>
+                   <ul class="tu-cd63736b">
                        {% for field, errors in form.errors.items %}
                            <li><strong>{{ field|capfirst }}:</strong> {{ errors|join:", " }}</li>
                        {% endfor %}
@@ -738,8 +769,8 @@
                     Swal.fire({
                         icon: 'warning',
                         title: 'Campos Obligatorios Incompletos',
-                        html: `<p style="text-align: left; margin-bottom: 0.5rem;">Por favor, rellene los siguientes campos requeridos antes de enviar:</p>
-                               <ul style="text-align: left; margin-top: 0; font-size: 0.85rem;">
+                        html: `<p class="tu-cbb034fb">Por favor, rellene los siguientes campos requeridos antes de enviar:</p>
+                               <ul class="tu-913dc661">
                                    ${missing.map(f => `<li><strong>${f}</strong></li>`).join('')}
                                </ul>`,
                         confirmButtonColor: 'var(--efintel-blue)'

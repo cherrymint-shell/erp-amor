@@ -1,13 +1,10 @@
-{% extends 'base.html' %}
-{% block title %}Requisición - Vista en construcción{% endblock %}
-
-{% block content %}
-<section class="page-view active">
-    <div class="view-header" style="margin-bottom: 2rem;">
-        <h2 style="margin:0; color:var(--efintel-petroleum); font-size:1.5rem;">Requisición</h2>
-    </div>
-    <div class="data-card" style="padding: 2rem; text-align: center;">
-        <p>Vista en construcción</p>
-    </div>
-</section>
-{% endblock %}
+{% extends 'base.html' %}{% load humanize %}{% block content %}
+<div class="view-header"><div class="view-title"><h2>Requisición {{ req.code }}</h2><p>{{ req.project }} · Solicitada por {{ req.requester }}</p></div><a class="btn-secondary" href="{% url 'procurement:requisition_list' %}">Volver a requisiciones</a></div>
+<div class="data-card detail-card"><span class="badge badge-blue">{{ req.get_status_display }}</span><p>{{ req.purpose }}</p><p>Fecha requerida: {{ req.required_date|date:'d/m/Y' }}</p>{{ req.rejection_reason|linebreaks }}</div>
+<div class="data-card"><table><thead><tr><th>Descripción</th><th>Cantidad</th><th>Precio CLP</th><th>Subtotal CLP</th></tr></thead><tbody>{% for item in req.items.all %}<tr><td>{{ item.description }}</td><td>{{ item.quantity }}</td><td class="amount-cell">{{ item.unit_price|intcomma }}</td><td class="amount-cell">{{ item.subtotal|intcomma }}</td></tr>{% empty %}<tr><td colspan="4" class="empty-state">No hay ítems registrados.</td></tr>{% endfor %}</tbody></table><p class="detail-total">Total estimado: ${{ req.total_estimated_clp|intcomma }} CLP</p></div>
+<div class="detail-actions">
+{% if can_approve_tech and req.status == 'SOLICITADA' %}<form method="post" action="{% url 'procurement:requisition_action' req.pk 'approve_tech' %}">{% csrf_token %}<button type="submit" class="btn-primary">Aprobar técnicamente</button></form>{% endif %}
+{% if erp_finance and req.status == 'APROBADA_TECNICA' %}<form method="post" action="{% url 'procurement:requisition_action' req.pk 'approve_finance' %}">{% csrf_token %}<button type="submit" class="btn-primary">Aprobar por Finanzas</button></form>{% endif %}
+{% if erp_finance and req.status == 'APROBADA_FINANZAS' %}<form method="post" action="{% url 'procurement:requisition_action' req.pk 'convert_po' %}">{% csrf_token %}<label for="vendor">Proveedor para la orden</label><select name="vendor" id="vendor" required><option value="">Seleccionar</option>{% for vendor in vendors %}<option value="{{ vendor.pk }}">{{ vendor.name }}</option>{% endfor %}</select><button type="submit" class="btn-primary">Emitir orden de compra</button></form>{% endif %}
+{% if can_approve_tech or erp_finance %}{% if req.status == 'SOLICITADA' or req.status == 'APROBADA_TECNICA' %}<form method="post" action="{% url 'procurement:requisition_action' req.pk 'reject' %}">{% csrf_token %}<label for="reason">Motivo de rechazo</label><input id="reason" name="reason" required><button type="submit" class="btn-danger">Rechazar</button></form>{% endif %}{% endif %}
+</div>{% include 'partials/procurement_trace.html' %}{% include 'partials/timeline.html' %}{% endblock %}

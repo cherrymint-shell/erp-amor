@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 from decimal import Decimal
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from .mixins import RoleRequiredMixin
 
 from django.shortcuts import redirect, get_object_or_404
@@ -24,9 +24,10 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.views.decorators.http import require_GET, require_POST
-from .permissions import is_admin, is_finance, visible_projects, can_manage_project
+from .permissions import is_admin, is_finance, visible_projects, visible_expenses, can_manage_project
 from .services.workflow import transition_expense
-from .services.audit import record_state_transition
+from .services.audit import audit_timeline, record_state_transition
+from .services.management import record_management_update, set_management_active
 
 def admin_or_finance_required(view_func):
     def check_perms(user):
@@ -46,9 +47,10 @@ def admin_or_finance_required(view_func):
 from django.views.decorators.cache import cache_page
 from django.contrib.auth import login, authenticate, logout
 from django.contrib import messages
-from django.db.models import Sum, Count, F
-from django.db import connections, transaction
+from django.db.models import Sum, Count, F, Q, Case, When, Value, IntegerField
+from django.db import connections, transaction, IntegrityError
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from datetime import date
 from django.http import FileResponse, JsonResponse, HttpResponse
 import json
@@ -56,11 +58,18 @@ import os
 import redis
 from django.conf import settings
 
-from .models import Expense, ExpenseExportJob, ExpenseImportJob, Project, Category, SystemSetting, UserProfile, AuditLog, ApprovalStatusEnum, CurrencyEnum, Vendor, Document, TaxTypeEnum
+from .models import Expense, ExpenseExportJob, ExpenseImportJob, Project, Category, SystemSetting, UserProfile, AuditLog, ApprovalStatusEnum, CurrencyEnum, Vendor, Document, TaxTypeEnum, WorkNotification, SavedView, WorkspacePreference
 from .forms import ExpenseForm, ProjectForm, SystemSettingForm, ResponsableForm, CategoryForm, VendorForm
 from .decorators import role_required
 from django.contrib.auth.models import User, Group
 from .chile_regions import REGIONS_COMMUNES
+
+
+def _safe_next(request, fallback='dashboard'):
+    target = request.POST.get('next', '')
+    if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return target
+    return reverse(fallback)
 
 def login_view(request):
     if request.user.is_authenticated:
@@ -87,17 +96,20 @@ def dashboard(request):
     today = date.today()
     first_day_of_month = today.replace(day=1)
 
-    total_month_clp = Expense.objects.filter(
+    expense_scope = visible_expenses(request.user, Expense.objects.all())
+    total_month_clp = expense_scope.filter(
         date__gte=first_day_of_month
     ).aggregate(total=Sum('amount_clp'))['total'] or 0
 
-    total_all_clp = Expense.objects.aggregate(
+    total_all_clp = expense_scope.aggregate(
         total=Sum('amount_clp')
     )['total'] or 0
 
     # Requerimiento 2: Conteo exacto de proyectos reales (excluyendo portafolios)
     from .models import ProjectStatusEnum
-    real_projects = Project.objects.filter(parent__parent__isnull=False)
+    real_projects = visible_projects(
+        request.user, Project.objects.filter(parent__parent__isnull=False)
+    )
     from django.db.models import Q
     counts = real_projects.aggregate(
         active=Count('pk', filter=Q(status=ProjectStatusEnum.ACTIVO)),
@@ -108,22 +120,33 @@ def dashboard(request):
     project_count_completed, project_count_draft = counts['completed'], counts['draft']
     project_count_total = counts['total']
 
-    today_count = Expense.objects.filter(date=today).count()
+    today_count = expense_scope.filter(date=today).count()
 
-    recent_expenses = Expense.objects.select_related(
+    recent_expenses = visible_expenses(request.user, Expense.objects.select_related(
         'project', 'category', 'user', 'responsible_person', 'project__manager'
-    ).prefetch_related('documents').order_by('-date', '-pk')[:10]
+    )).prefetch_related('documents').order_by('-date', '-pk')[:10]
 
     # Chart Data: Gastos por Categoría
-    cat_expenses = Expense.objects.values('category__name').annotate(total=Sum('amount_clp')).order_by('-total')
+    cat_expenses = expense_scope.values('category__name').annotate(total=Sum('amount_clp')).order_by('-total')
     category_labels = [item['category__name'] or 'Sin Categoría' for item in cat_expenses]
     category_data = [float(item['total'] or 0) for item in cat_expenses]
 
     # Chart Data: Gastos por Proyecto
-    proj_expenses = Expense.objects.values('project__name').annotate(total=Sum('amount_clp')).order_by('-total')
+    proj_expenses = expense_scope.values('project__name').annotate(total=Sum('amount_clp')).order_by('-total')
     project_labels = [item['project__name'] or 'Sin Proyecto' for item in proj_expenses]
     project_data = [float(item['total'] or 0) for item in proj_expenses]
 
+    from .services.workspace import dashboard_persona
+    persona_title, persona_description = dashboard_persona(request.user)
+    role_actions = [
+        {'label': 'Revisar pendientes', 'url': reverse('work_inbox'), 'icon': 'inbox'},
+        {'label': 'Consultar gastos', 'url': reverse('expense_list'), 'icon': 'receipt'},
+        {'label': 'Controlar proyectos', 'url': reverse('project_list'), 'icon': 'folder-kanban'},
+    ]
+    if is_finance(request.user):
+        role_actions.insert(1, {'label': 'Cuentas por pagar', 'url': reverse('accounts_payable'), 'icon': 'wallet'})
+    if is_admin(request.user):
+        role_actions.append({'label': 'Administrar ERP', 'url': reverse('gestion_panel'), 'icon': 'settings'})
     context = {
         'total_month': total_month_clp,
         'total_all': total_all_clp,
@@ -140,10 +163,201 @@ def dashboard(request):
         'project_labels_json': json.dumps(project_labels),
         'project_data_json': json.dumps(project_data),
         # Slicer options
-        'projects': Project.objects.filter(parent__parent__isnull=False).only('id', 'name', 'code').order_by('name'),
+        'projects': real_projects.only('id', 'name', 'code').order_by('name'),
         'categories': Category.objects.filter(children__isnull=True).only('id', 'name').order_by('name'),
+        'persona_title': persona_title,
+        'persona_description': persona_description,
+        'role_actions': role_actions,
+        'pending_count': request.user.work_notifications.exclude(status=WorkNotification.Status.RESOLVED).count(),
     }
     return render(request, 'expenses/dashboard.html', context)
+
+
+@login_required
+@require_GET
+def global_search(request):
+    from .services.workspace import search_workspace
+    query = request.GET.get('q', '').strip()[:100]
+    return render(request, 'expenses/global_search.html', {
+        'query': query,
+        'result_groups': search_workspace(request.user, query),
+        'title': 'Búsqueda global',
+    })
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def saved_view_create(request):
+    from .services.workspace import VIEW_RULES, sanitize_saved_view
+    name = request.POST.get('name', '').strip()[:80]
+    route_name = request.POST.get('route_name', '').strip()[:100]
+    if not name:
+        messages.error(request, 'Asigna un nombre a la vista.')
+        return redirect(_safe_next(request))
+    try:
+        module, params = sanitize_saved_view(route_name, request.POST.get('query_string', ''))
+        if module == SavedView.Module.ADMIN and not is_admin(request.user):
+            raise PermissionDenied
+        if module == SavedView.Module.PAYROLL and not is_finance(request.user):
+            raise PermissionDenied
+        view = SavedView.objects.create(
+            owner=request.user, module=module, route_name=route_name, name=name,
+            query_params=params, is_default=request.POST.get('is_default') == '1',
+        )
+        if view.is_default:
+            WorkspacePreference.objects.update_or_create(
+                user=request.user, defaults={'default_saved_view': view},
+            )
+    except ValidationError as exc:
+        messages.error(request, '; '.join(exc.messages))
+    except IntegrityError:
+        messages.error(request, 'Ya tienes una vista con ese nombre en este módulo.')
+    else:
+        messages.success(request, f'Vista “{view.name}” guardada.')
+    return redirect(_safe_next(request, route_name if route_name in VIEW_RULES else 'dashboard'))
+
+
+@login_required
+@require_POST
+def saved_view_default(request, pk):
+    view = get_object_or_404(SavedView, pk=pk, owner=request.user)
+    view.is_default = True
+    view.save(update_fields=['is_default', 'updated_at'])
+    WorkspacePreference.objects.update_or_create(
+        user=request.user, defaults={'default_saved_view': view},
+    )
+    messages.success(request, f'“{view.name}” es ahora tu vista predeterminada.')
+    return redirect(_safe_next(request))
+
+
+@login_required
+@require_POST
+def saved_view_delete(request, pk):
+    view = get_object_or_404(SavedView, pk=pk, owner=request.user)
+    view.delete()
+    messages.success(request, 'Vista guardada eliminada.')
+    return redirect(_safe_next(request))
+
+
+@login_required
+def workspace_preferences(request):
+    preference, _ = WorkspacePreference.objects.get_or_create(user=request.user)
+    if request.method == 'POST':
+        density = request.POST.get('density', '')
+        start_module = request.POST.get('start_module', '')
+        if density not in WorkspacePreference.Density.values or start_module not in ('', *SavedView.Module.values):
+            messages.error(request, 'Las preferencias enviadas no son válidas.')
+        else:
+            preference.density = density
+            preference.start_module = start_module
+            preference.save(update_fields=['density', 'start_module', 'updated_at'])
+            messages.success(request, 'Preferencias actualizadas.')
+            return redirect('workspace_preferences')
+    return render(request, 'expenses/workspace_preferences.html', {
+        'preference': preference,
+        'densities': WorkspacePreference.Density.choices,
+        'modules': SavedView.Module.choices,
+        'title': 'Preferencias del espacio de trabajo',
+    })
+
+
+@login_required
+def work_inbox(request):
+    notifications = request.user.work_notifications.exclude(
+        status=WorkNotification.Status.RESOLVED,
+    ).annotate(priority_order=Case(
+        When(priority=WorkNotification.Priority.CRITICAL, then=Value(0)),
+        When(priority=WorkNotification.Priority.HIGH, then=Value(1)),
+        When(priority=WorkNotification.Priority.MEDIUM, then=Value(2)),
+        default=Value(3), output_field=IntegerField(),
+    )).order_by('priority_order', 'due_at', '-created_at')
+    module = request.GET.get('module', '')
+    priority = request.GET.get('priority', '')
+    status = request.GET.get('status', '')
+    if module in WorkNotification.Module.values:
+        notifications = notifications.filter(module=module)
+    if priority in WorkNotification.Priority.values:
+        notifications = notifications.filter(priority=priority)
+    if status in (WorkNotification.Status.UNREAD, WorkNotification.Status.READ):
+        notifications = notifications.filter(status=status)
+    counts = request.user.work_notifications.exclude(status=WorkNotification.Status.RESOLVED).aggregate(
+        total=Count('pk'),
+        unread=Count('pk', filter=Q(status=WorkNotification.Status.UNREAD)),
+        high=Count('pk', filter=Q(priority__in=[WorkNotification.Priority.HIGH, WorkNotification.Priority.CRITICAL])),
+    )
+    return render(request, 'expenses/work_inbox.html', {
+        'notifications': notifications,
+        'counts': counts,
+        'modules': WorkNotification.Module.choices,
+        'priorities': WorkNotification.Priority.choices,
+        'selected_module': module,
+        'selected_priority': priority,
+        'selected_status': status,
+        'title': 'Bandeja de pendientes',
+    })
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def work_notification_read(request, pk):
+    notification = get_object_or_404(
+        WorkNotification.objects.select_for_update(), pk=pk, recipient=request.user,
+    )
+    notification.mark_read()
+    return redirect(request.POST.get('next') or notification.target_url or 'work_inbox')
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def work_notification_resolve(request, pk):
+    notification = get_object_or_404(
+        WorkNotification.objects.select_for_update(), pk=pk, recipient=request.user,
+    )
+    notification.resolve()
+    messages.success(request, 'Pendiente marcado como resuelto.')
+    return redirect('work_inbox')
+
+
+@login_required
+@require_POST
+def work_notifications_read_all(request):
+    request.user.work_notifications.filter(status=WorkNotification.Status.UNREAD).update(
+        status=WorkNotification.Status.READ,
+        read_at=timezone.now(),
+    )
+    messages.success(request, 'Todas las alertas quedaron marcadas como leídas.')
+    return redirect('work_inbox')
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def work_notifications_bulk(request):
+    raw_ids = request.POST.getlist('notification_ids')[:100]
+    notification_ids = [int(value) for value in raw_ids if value.isdigit()]
+    action = request.POST.get('action')
+    if not notification_ids or action not in ('read', 'resolve'):
+        messages.error(request, 'Selecciona pendientes y una acción válida.')
+        return redirect('work_inbox')
+    selected = WorkNotification.objects.select_for_update().filter(
+        recipient=request.user, pk__in=notification_ids,
+    )
+    now = timezone.now()
+    if action == 'read':
+        changed = selected.filter(status=WorkNotification.Status.UNREAD).update(
+            status=WorkNotification.Status.READ, read_at=now,
+        )
+        label = 'marcados como leídos'
+    else:
+        changed = selected.exclude(status=WorkNotification.Status.RESOLVED).update(
+            status=WorkNotification.Status.RESOLVED, resolved_at=now,
+        )
+        label = 'resueltos'
+    messages.success(request, f'{changed} pendiente(s) {label}.')
+    return redirect('work_inbox')
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -156,7 +370,7 @@ def dashboard_data(request):
     from django.db.models.functions import TruncMonth, TruncYear
     from django.db.models import Q
 
-    qs = Expense.objects.all()
+    qs = visible_expenses(request.user, Expense.objects.all())
 
     # ── Apply slicer filters ────────────────────────────────────────────────
     start_date = request.GET.get('start_date')
@@ -288,7 +502,7 @@ class ExpenseListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related('project', 'category', 'user', 'responsible_person', 'vendor', 'project__manager').prefetch_related('documents').order_by('-date', '-pk')
-        return filtered_expenses(self.request, queryset)
+        return filtered_expenses(self.request, visible_expenses(self.request.user, queryset))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -421,12 +635,14 @@ def expense_edit(request, pk):
         
     context = {
         'form': form,
-        'regions_communes_json': json.dumps(REGIONS_COMMUNES)
+        'regions_communes_json': json.dumps(REGIONS_COMMUNES),
+        'timeline': audit_timeline('Expense', expense.expense_code),
     }
     return render(request, 'expenses/expense_form.html', context)
 
 
 @login_required
+@require_POST
 @transaction.atomic
 def expense_delete(request, pk):
     expense = get_object_or_404(Expense.objects.select_for_update(), pk=pk)
@@ -439,17 +655,18 @@ def expense_delete(request, pk):
         messages.error(request, 'Gasto bloqueado. No puedes eliminar un comprobante que ya está en finanzas o pagado.')
         return redirect('expense_list')
 
-    if request.method == 'POST':
-        code = expense.expense_code
-        expense.delete()
-        AuditLog.objects.create(
-            user=request.user,
-            action="Gasto Eliminado",
-            entity_name="Expense",
-            entity_id=code,
-            description="Se eliminó el gasto de la base de datos"
-        )
-        messages.success(request, 'Gasto eliminado.')
+    expense.is_archived = True
+    expense.archived_at = timezone.now()
+    expense.archived_by = request.user
+    expense.save(update_fields=['is_archived', 'archived_at', 'archived_by', 'updated_at'])
+    AuditLog.objects.create(
+        user=request.user,
+        action="Gasto Archivado",
+        entity_name="Expense",
+        entity_id=expense.expense_code,
+        description="Se retiró de las vistas operativas sin eliminar su historial."
+    )
+    messages.success(request, 'Gasto archivado. Su historial permanece disponible para auditoría.')
     return redirect('expense_list')
 
 
@@ -625,34 +842,99 @@ def project_list(request):
 @login_required
 @role_required('Administrador')
 def gestion_panel(request):
-    projects = Project.objects.all().select_related('manager', 'created_by', 'parent', 'category')
-    categories = Category.objects.all().select_related('parent')
+    allowed_sections = {'proyectos', 'categorias', 'proveedores', 'responsables', 'config', 'bitacora'}
+    section = request.GET.get('section', 'proyectos')
+    if section not in allowed_sections:
+        section = 'proyectos'
+    query = request.GET.get('q', '').strip()[:100]
+    show_archived = request.GET.get('show_archived') == '1'
+
+    projects = Project.objects.select_related('manager', 'created_by', 'parent', 'category').prefetch_related(
+        'category__specialists__user',
+    )
+    categories = Category.objects.select_related('parent')
     vendors = Vendor.objects.all()
-    responsables = User.objects.all().select_related('profile').prefetch_related('groups', 'profile__specialties')
+    responsables = User.objects.select_related('profile').prefetch_related('groups', 'profile__specialties')
+    if not show_archived:
+        projects = projects.filter(is_active=True)
+        categories = categories.filter(is_active=True)
+        vendors = vendors.filter(is_active=True)
+        responsables = responsables.filter(is_active=True)
+    if query:
+        projects = projects.filter(Q(code__icontains=query) | Q(name__icontains=query) | Q(manager__username__icontains=query))
+        categories = categories.filter(Q(code__icontains=query) | Q(name__icontains=query) | Q(description__icontains=query))
+        vendors = vendors.filter(Q(rut__icontains=query) | Q(name__icontains=query) | Q(business_line__icontains=query))
+        responsables = responsables.filter(Q(username__icontains=query) | Q(email__icontains=query) | Q(profile__job_title__icontains=query)).distinct()
     settings_obj, _ = SystemSetting.objects.get_or_create(id=1)
-    logs = AuditLog.objects.all().select_related('user')[:100]
+    logs = AuditLog.objects.select_related('user')
+    if query:
+        logs = logs.filter(Q(action__icontains=query) | Q(description__icontains=query) | Q(user__username__icontains=query))
+
+    row_limit = 100
+    stats = {
+        'active_projects': Project.objects.filter(is_active=True).count(),
+        'active_categories': Category.objects.filter(is_active=True).count(),
+        'active_vendors': Vendor.objects.filter(is_active=True).count(),
+        'review_vendors': Vendor.objects.filter(is_active=True, needs_review=True).count(),
+        'active_users': User.objects.filter(is_active=True).count(),
+        'archived_total': (
+            Project.objects.filter(is_active=False).count()
+            + Category.objects.filter(is_active=False).count()
+            + Vendor.objects.filter(is_active=False).count()
+            + User.objects.filter(is_active=False).count()
+        ),
+    }
 
     context = {
-        'projects': projects,
-        'categories': categories,
-        'vendors': vendors,
-        'responsables': responsables,
+        'projects': projects.order_by('code')[:row_limit],
+        'categories': categories.order_by('code')[:row_limit],
+        'vendors': vendors.order_by('name')[:row_limit],
+        'responsables': responsables.order_by('username')[:row_limit],
         'settings': settings_obj,
-        'logs': logs,
+        'logs': logs.order_by('-timestamp')[:row_limit],
+        'management_stats': stats,
+        'management_section': section,
+        'management_query': query,
+        'show_archived': show_archived,
+        'row_limit': row_limit,
     }
     return render(request, 'expenses/gestion.html', context)
 
 
+def _management_redirect(section):
+    return redirect(f"{reverse('gestion_panel')}?section={section}")
+
+
+def _change_master_status(request, kind, pk, active, section):
+    try:
+        instance, changed = set_management_active(kind, pk, active, request.user)
+    except ValidationError as exc:
+        messages.error(request, '; '.join(exc.messages))
+    else:
+        if changed:
+            messages.success(request, f"{instance} quedó {'activo' if active else 'archivado'}.")
+        else:
+            messages.info(request, 'El registro ya tenía ese estado; no se aplicaron cambios.')
+    return _management_redirect(section)
+
+
 @login_required
 @role_required('Administrador')
+@transaction.atomic
 def settings_edit(request):
     setting, _ = SystemSetting.objects.get_or_create(id=1)
     if request.method == 'POST':
         form = SystemSettingForm(request.POST, instance=setting)
         if form.is_valid():
-            form.save()
+            old_value = f"IVA={setting.iva_rate}; USD={setting.usd_exchange_rate}"
+            updated = form.save()
+            record_management_update(
+                request.user, updated, 'UPDATE_SETTINGS', 'Parámetros tributarios y de conversión actualizados.',
+                old_value=old_value,
+                new_value=f"IVA={updated.iva_rate}; USD={updated.usd_exchange_rate}",
+            )
             messages.success(request, 'Configuración actualizada.')
-            return redirect('gestion_panel')
+            return _management_redirect('config')
     else:
         form = SystemSettingForm(instance=setting)
     return render(request, 'expenses/settings_form.html', {'form': form})
@@ -695,6 +977,7 @@ def project_detail(request, pk):
         'budget_summary': budget_summary,
         'is_admin': is_admin,
         'is_pm': is_pm,
+        'timeline': audit_timeline('Project', project.pk),
     }
     return render(request, 'expenses/project_detail.html', context)
 
@@ -744,15 +1027,19 @@ def project_create(request):
         form = ProjectForm(request.POST)
         from .forms import ProjectAliasFormSet
         alias_formset = ProjectAliasFormSet(request.POST, instance=form.instance)
-        if form.is_valid() and alias_formset.is_valid():
+        aliases_submitted = 'aliases-TOTAL_FORMS' in request.POST
+        aliases_valid = alias_formset.is_valid() if aliases_submitted else True
+        if form.is_valid() and aliases_valid:
             with transaction.atomic():
                 project = form.save(commit=False)
                 project.created_by = request.user
                 if not project.manager and is_pm and not is_admin:
                     project.manager = request.user
                 project.save()
-                alias_formset.instance = project
-                alias_formset.save()
+                if aliases_submitted:
+                    alias_formset.instance = project
+                    alias_formset.save()
+                record_management_update(request.user, project, 'CREATE', f'Proyecto creado: {project}.')
             messages.success(request, f"Proyecto {project.code} - {project.name} creado exitosamente.")
             return redirect('project_detail', pk=project.pk)
     else:
@@ -785,10 +1072,14 @@ def project_edit(request, pk):
     if request.method == 'POST':
         form = ProjectForm(request.POST, instance=project)
         alias_formset = ProjectAliasFormSet(request.POST, instance=form.instance)
-        if form.is_valid() and alias_formset.is_valid():
+        aliases_submitted = 'aliases-TOTAL_FORMS' in request.POST
+        aliases_valid = alias_formset.is_valid() if aliases_submitted else True
+        if form.is_valid() and aliases_valid:
             with transaction.atomic():
                 form.save()
-                alias_formset.save()
+                if aliases_submitted:
+                    alias_formset.save()
+                record_management_update(request.user, project, 'UPDATE', f'Proyecto actualizado: {project}.')
             messages.success(request, f"Proyecto {project.code} actualizado exitosamente.")
             return redirect('project_detail', pk=project.pk)
     else:
@@ -805,23 +1096,31 @@ def project_edit(request, pk):
 
 @login_required
 @role_required('Administrador')
+@require_POST
 def project_delete(request, pk):
-    project = get_object_or_404(visible_projects(request.user, Project.objects.all()), pk=pk)
-    if request.method == 'POST':
-        project.delete()
-        messages.success(request, 'Proyecto eliminado.')
-    return redirect('project_list')
+    get_object_or_404(Project, pk=pk)
+    return _change_master_status(request, 'project', pk, False, 'proyectos')
 
 
 @login_required
 @role_required('Administrador')
+@require_POST
+def project_restore(request, pk):
+    get_object_or_404(Project, pk=pk)
+    return _change_master_status(request, 'project', pk, True, 'proyectos')
+
+
+@login_required
+@role_required('Administrador')
+@transaction.atomic
 def category_create(request):
     if request.method == 'POST':
         form = CategoryForm(request.POST)
         if form.is_valid():
-            form.save()
+            category = form.save()
+            record_management_update(request.user, category, 'CREATE', f'Categoría creada: {category}.')
             messages.success(request, 'Categoría creada exitosamente.')
-            return redirect('gestion_panel')
+            return _management_redirect('categorias')
     else:
         form = CategoryForm()
     return render(request, 'expenses/category_form.html', {'form': form})
@@ -829,14 +1128,16 @@ def category_create(request):
 
 @login_required
 @role_required('Administrador')
+@transaction.atomic
 def category_edit(request, pk):
     category = get_object_or_404(Category, pk=pk)
     if request.method == 'POST':
         form = CategoryForm(request.POST, instance=category)
         if form.is_valid():
-            form.save()
+            updated = form.save()
+            record_management_update(request.user, updated, 'UPDATE', f'Categoría actualizada: {updated}.')
             messages.success(request, 'Categoría actualizada exitosamente.')
-            return redirect('gestion_panel')
+            return _management_redirect('categorias')
     else:
         form = CategoryForm(instance=category)
     return render(request, 'expenses/category_form.html', {'form': form})
@@ -844,23 +1145,28 @@ def category_edit(request, pk):
 
 @login_required
 @role_required('Administrador')
+@require_POST
 def category_delete(request, pk):
-    category = get_object_or_404(Category, pk=pk)
-    if request.method == 'POST':
-        category.delete()
-        messages.success(request, 'Categoría eliminada.')
-    return redirect('gestion_panel')
+    get_object_or_404(Category, pk=pk)
+    return _change_master_status(request, 'category', pk, False, 'categorias')
 
 
 @login_required
+@role_required('Administrador')
+@require_POST
+def category_restore(request, pk):
+    get_object_or_404(Category, pk=pk)
+    return _change_master_status(request, 'category', pk, True, 'categorias')
+
+
+@login_required
+@transaction.atomic
 def vendor_create(request):
     """
     Requerimiento 6: Plan de mitigación de errores para registro de proveedores.
     Preserva datos en borrador (session/context) si ocurre un fallo o error de validación.
     """
-    user_groups = request.user.groups.values_list('name', flat=True)
-    is_admin = request.user.is_superuser or 'Administrador' in user_groups or 'Administrador Finanzas' in user_groups
-    if not is_admin:
+    if not is_finance(request.user):
         messages.error(request, 'No tienes permisos para registrar proveedores.')
         return redirect('dashboard')
 
@@ -873,7 +1179,7 @@ def vendor_create(request):
             if 'vendor_draft' in request.session:
                 del request.session['vendor_draft']
             messages.success(request, f"Proveedor {vendor.rut} - {vendor.name} registrado exitosamente.")
-            return redirect('gestion_panel')
+            return _management_redirect('proveedores') if is_admin(request.user) else redirect('expense_list')
         else:
             # Save POST data into session as draft mitigation
             request.session['vendor_draft'] = request.POST.dict()
@@ -886,11 +1192,10 @@ def vendor_create(request):
 
 
 @login_required
+@transaction.atomic
 def vendor_edit(request, pk):
     vendor = get_object_or_404(Vendor, pk=pk)
-    user_groups = request.user.groups.values_list('name', flat=True)
-    is_admin = request.user.is_superuser or 'Administrador' in user_groups or 'Administrador Finanzas' in user_groups
-    if not is_admin:
+    if not is_finance(request.user):
         messages.error(request, 'No tienes permisos para editar proveedores.')
         return redirect('dashboard')
 
@@ -899,7 +1204,7 @@ def vendor_edit(request, pk):
         if form.is_valid():
             form.save()
             messages.success(request, f"Proveedor {vendor.rut} actualizado exitosamente.")
-            return redirect('gestion_panel')
+            return _management_redirect('proveedores') if is_admin(request.user) else redirect('expense_list')
         else:
             messages.warning(request, "Error de validación al actualizar el proveedor. Se conservan los cambios parciales.")
     else:
@@ -910,23 +1215,31 @@ def vendor_edit(request, pk):
 
 @login_required
 @role_required('Administrador')
+@require_POST
 def vendor_delete(request, pk):
-    vendor = get_object_or_404(Vendor, pk=pk)
-    if request.method == 'POST':
-        vendor.delete()
-        messages.success(request, 'Proveedor eliminado.')
-    return redirect('gestion_panel')
+    get_object_or_404(Vendor, pk=pk)
+    return _change_master_status(request, 'vendor', pk, False, 'proveedores')
 
 
 @login_required
 @role_required('Administrador')
+@require_POST
+def vendor_restore(request, pk):
+    get_object_or_404(Vendor, pk=pk)
+    return _change_master_status(request, 'vendor', pk, True, 'proveedores')
+
+
+@login_required
+@role_required('Administrador')
+@transaction.atomic
 def responsable_create(request):
     if request.method == 'POST':
         form = ResponsableForm(request.POST)
         if form.is_valid():
-            form.save()
+            user = form.save()
+            record_management_update(request.user, user, 'CREATE', f'Responsable creado: {user.username}.')
             messages.success(request, 'Responsable creado exitosamente.')
-            return redirect('gestion_panel')
+            return _management_redirect('responsables')
     else:
         form = ResponsableForm()
     return render(request, 'expenses/responsable_form.html', {'form': form})
@@ -934,14 +1247,16 @@ def responsable_create(request):
 
 @login_required
 @role_required('Administrador')
+@transaction.atomic
 def responsable_edit(request, pk):
     user = get_object_or_404(User, pk=pk)
     if request.method == 'POST':
         form = ResponsableForm(request.POST, instance=user)
         if form.is_valid():
-            form.save()
+            updated = form.save()
+            record_management_update(request.user, updated, 'UPDATE', f'Responsable actualizado: {updated.username}.')
             messages.success(request, 'Responsable actualizado exitosamente.')
-            return redirect('gestion_panel')
+            return _management_redirect('responsables')
     else:
         form = ResponsableForm(instance=user)
     return render(request, 'expenses/responsable_form.html', {'form': form, 'edit_mode': True, 'target_user': user})
@@ -949,12 +1264,18 @@ def responsable_edit(request, pk):
 
 @login_required
 @role_required('Administrador')
+@require_POST
 def responsable_delete(request, pk):
-    user = get_object_or_404(User, pk=pk)
-    if request.method == 'POST':
-        user.delete()
-        messages.success(request, 'Responsable eliminado.')
-    return redirect('gestion_panel')
+    get_object_or_404(User, pk=pk)
+    return _change_master_status(request, 'user', pk, False, 'responsables')
+
+
+@login_required
+@role_required('Administrador')
+@require_POST
+def responsable_restore(request, pk):
+    get_object_or_404(User, pk=pk)
+    return _change_master_status(request, 'user', pk, True, 'responsables')
 
 
 from django.db.models import Sum, Count
@@ -1068,6 +1389,7 @@ def expense_report_detail(request, pk):
     return render(request, 'expenses/expense_report_detail.html', {
         'report': report,
         'available_expenses': available_expenses,
+        'timeline': audit_timeline('ExpenseReport', report.report_code),
     })
 
 @login_required
@@ -1239,7 +1561,8 @@ def api_sii_calculate_taxes(request):
         'tax_rate_percent': float(res.get('tax_rate_percent', 19.0)),
         'tax_amount': float(res['tax_amount']),
         'total_amount': float(res['total_amount']),
-        'description': res['description']
+        'description': res['description'],
+        'source': res['source'],
     })
 
 
@@ -1407,9 +1730,10 @@ def import_expenses_excel(request):
         result = preview_expenses_from_excel(source_file, request.user)
     job.row_count = result['row_count']
     job.valid_rows = result['valid_rows']
+    job.review_rows = result['review_rows']
     job.errors = result['errors']
     job.status = ExpenseImportJob.Status.INVALID if result['errors'] else ExpenseImportJob.Status.PREVIEWED
-    job.save(update_fields=['row_count', 'valid_rows', 'errors', 'status', 'updated_at'])
+    job.save(update_fields=['row_count', 'valid_rows', 'review_rows', 'errors', 'status', 'updated_at'])
     return redirect('expense_import_preview', pk=job.pk)
 
 
@@ -1423,7 +1747,18 @@ def _get_accessible_import_job(request, pk):
 @login_required
 def expense_import_preview(request, pk):
     job = _get_accessible_import_job(request, pk)
-    return render(request, 'expenses/expense_import_preview.html', {'job': job})
+    can_retry = False
+    if job.status == ExpenseImportJob.Status.FAILED and job.source_file:
+        try:
+            can_retry = job.source_file.storage.exists(job.source_file.name)
+        except OSError:
+            logger.exception('Unable to inspect source file for import job %s', job.pk)
+    return render(request, 'expenses/expense_import_preview.html', {
+        'job': job,
+        'can_retry': can_retry,
+        'ready_rows': max(job.valid_rows - job.review_rows, 0),
+        'blocked_rows': len(job.errors),
+    })
 
 
 @login_required
@@ -1433,12 +1768,25 @@ def expense_import_confirm(request, pk):
     job = get_object_or_404(ExpenseImportJob.objects.select_for_update(), pk=pk)
     if job.user_id != request.user.pk and not (is_admin(request.user) or is_finance(request.user)):
         raise PermissionDenied
-    if job.status != ExpenseImportJob.Status.PREVIEWED:
+    if job.status not in (ExpenseImportJob.Status.PREVIEWED, ExpenseImportJob.Status.FAILED):
         messages.error(request, 'Esta importación no está lista para confirmar.')
         return redirect('expense_import_preview', pk=job.pk)
 
+    if not job.source_file or not job.source_file.storage.exists(job.source_file.name):
+        job.status = ExpenseImportJob.Status.FAILED
+        job.errors = [{
+            'row': None,
+            'message': 'El archivo de origen ya no está disponible. Vuelve a cargar el Excel.',
+        }]
+        job.completed_at = timezone.now()
+        job.save(update_fields=['status', 'errors', 'completed_at', 'updated_at'])
+        messages.error(request, 'No encontramos el archivo original. Vuelve a cargarlo para continuar.')
+        return redirect('expense_import_preview', pk=job.pk)
+
     job.status = ExpenseImportJob.Status.QUEUED
-    job.save(update_fields=['status', 'updated_at'])
+    job.errors = []
+    job.completed_at = None
+    job.save(update_fields=['status', 'errors', 'completed_at', 'updated_at'])
 
     def enqueue_import(job_id):
         try:

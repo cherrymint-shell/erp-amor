@@ -142,6 +142,8 @@ else:
     active_db_url = default_db_url
 
 default_db = env.db_url_config(active_db_url)
+if default_db.get('ENGINE') == 'django.db.backends.postgresql':
+    default_db.setdefault('OPTIONS', {})['connect_timeout'] = env.int('DB_CONNECT_TIMEOUT', default=5)
 
 # Sanitize OPTIONS: django-environ parses ?pgbouncer=true into OPTIONS['pgbouncer'] = 'true'
 # which causes psycopg2 to crash with: invalid dsn: invalid connection option "pgbouncer"
@@ -172,6 +174,7 @@ if direct_url:
         direct_db['OPTIONS'].pop('pgbouncer', None)
     direct_db['DISABLE_SERVER_SIDE_CURSORS'] = False
     direct_db['CONN_MAX_AGE'] = env.int('DIRECT_CONN_MAX_AGE', default=0)
+    direct_db.setdefault('OPTIONS', {})['connect_timeout'] = env.int('DB_CONNECT_TIMEOUT', default=5)
     DATABASES['direct'] = direct_db
 
 # Password validation
@@ -279,7 +282,13 @@ LOGOUT_REDIRECT_URL = '/login/'
 
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': env(
+            'EMAIL_BACKEND',
+            default=(
+                'django.core.mail.backends.console.EmailBackend'
+                if DEBUG else 'django.core.mail.backends.dummy.EmailBackend'
+            ),
+        ),
     },
 }
 
@@ -412,4 +421,3 @@ LOGGING = {
         },
     },
 }
-

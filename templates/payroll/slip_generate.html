@@ -4,25 +4,46 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="cpu" style="color:var(--efintel-blue);"></i> Motor de Cálculo Mensual de Remuneraciones</h2>
+      <h2><i data-lucide="cpu" class="tu-611edbc9"></i> Motor de Cálculo Mensual de Remuneraciones</h2>
       <p>Procesamiento masivo o individual de liquidaciones, leyes sociales (AFP, Fonasa/Isapre) e impuestos.</p>
     </div>
     <div>
-      <a href="{% url 'payroll:slip_list' %}" class="btn-primary" style="background:var(--efintel-gray); text-decoration:none;">
-        <i data-lucide="arrow-left" style="width:16px;"></i> Volver
+      <a href="{% url 'payroll:slip_list' %}" class="btn-primary tu-a26010c7" >
+        <i data-lucide="arrow-left" class="tu-3a0ec1f5"></i> Volver
       </a>
     </div>
   </div>
 
-  <div class="data-card" style="max-width:750px; margin:0 auto; padding:2rem;">
+  <div class="data-card tu-7b7c3538" >
+    <div class="generation-summary" aria-label="Estado de la nómina">
+      <div><span>Colaboradores activos</span><strong>{{ roster_summary.active_count }}</strong></div>
+      <div><span>Fichas incompletas</span><strong>{{ roster_summary.incomplete_count }}</strong></div>
+    </div>
     <form method="post" class="modern-form">
       {% csrf_token %}
       {% include "partials/_form_grid.html" %}
-      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
-        <a href="{% url 'payroll:slip_list' %}" class="btn-secondary" style="text-decoration:none;">Cancelar</a>
-        <button type="submit" class="btn-primary"><i data-lucide="zap" style="width:16px;"></i> Ejecutar Motor de Cálculo</button>
+      <div class="tu-f7035170">
+        <a href="{% url 'payroll:slip_list' %}" class="btn-secondary tu-4edeb9e7" >Cancelar</a>
+        <button type="submit" name="action" value="preview" class="btn-secondary"><i data-lucide="eye" aria-hidden="true"></i> Revisar antes de generar</button>
+        <button type="submit" name="action" value="generate" class="btn-primary"><i data-lucide="zap" class="tu-3a0ec1f5"></i> Ejecutar Motor de Cálculo</button>
       </div>
     </form>
   </div>
+
+  {% if preview %}
+  <section class="data-card generation-preview" aria-labelledby="generation-preview-title">
+    <div class="section-heading"><div><h3 id="generation-preview-title">Resumen previo · {{ preview.month|stringformat:'02d' }}/{{ preview.year }}</h3><p>La revisión no guardó ni modificó liquidaciones.</p></div><span class="status-badge">{{ preview.employee_count }} colaboradores</span></div>
+    <dl class="generation-summary">
+      <div><dt>Datos incompletos</dt><dd>{{ preview.incomplete_count }}</dd></div>
+      <div><dt>Liquidaciones existentes</dt><dd>{{ preview.existing_count }}</dd></div>
+      <div><dt>Períodos protegidos</dt><dd>{{ preview.locked_count }}</dd></div>
+      <div><dt>Total haberes</dt><dd>${{ preview.gross|floatformat:0 }}</dd></div>
+      <div><dt>Total descuentos</dt><dd>${{ preview.deductions|floatformat:0 }}</dd></div>
+      <div><dt>Líquido estimado</dt><dd>${{ preview.net|floatformat:0 }}</dd></div>
+      <div><dt>Diferencia período anterior</dt><dd>${{ preview.net_difference|floatformat:0 }}</dd></div>
+    </dl>
+    {% if preview.locked_count %}<p class="alert alert-warning">Las liquidaciones firmadas o cerradas se conservarán sin cambios.</p>{% endif %}
+  </section>
+  {% endif %}
 </section>
 {% endblock %}

@@ -3,15 +3,19 @@ import io
 from django.db import transaction
 from django.utils.dateparse import parse_date
 from decimal import Decimal, InvalidOperation
-import traceback
+import logging
+import re
+import hashlib
 from datetime import datetime
 
 from expenses.models import (
-    Expense, Vendor, Category, Project,
+    Expense, Vendor, Category, Project, ProjectAlias,
     CurrencyEnum, TaxTypeEnum, ApprovalStatusEnum,
     ExpenseReportStatusEnum,
 )
-from django.contrib.auth.models import User
+from django.utils.text import slugify
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Definición canónica de columnas (nombre exacto del template del usuario)
@@ -30,10 +34,12 @@ TEMPLATE_COLUMNS = [
     'Estado de Rendición',
     'Proveedor Nombre',
     'Proveedor RUT',
+    'N° Documento',
     'Región',
     'Comuna',
     'Evidencia',
     'Total',
+    'Orden de Compra',
 ]
 
 # Fila de ejemplo que acompaña la plantilla descargable
@@ -50,10 +56,12 @@ TEMPLATE_EXAMPLE_ROW = {
     'Estado de Rendición': 'BORRADOR',
     'Proveedor Nombre': 'Proveedor Demo S.A.',
     'Proveedor RUT': '76.123.456-K',
+    'N° Documento': 'F-12345',
     'Región': 'Región Metropolitana de Santiago',
     'Comuna': 'Las Condes',
     'Evidencia': '(se adjunta en el sistema)',
     'Total': 119000,
+    'Orden de Compra': '',
 }
 
 # ---------------------------------------------------------------------------
@@ -77,6 +85,61 @@ def _safe_decimal(value, default=Decimal('0')):
         return default
 
 
+def _normalize_rut(value):
+    raw = str(value).strip().upper()
+    if re.fullmatch(r'\d{8,9}\.0', raw):
+        raw = raw[:-2]
+    return re.sub(r'[^0-9K]', '', raw)
+
+
+def _format_rut(rut_key):
+    body, verifier = rut_key[:-1], rut_key[-1]
+    groups = []
+    while body:
+        groups.insert(0, body[-3:])
+        body = body[:-3]
+    return f"{'.'.join(groups)}-{verifier}"
+
+
+def _valid_rut_key(rut_key):
+    """Validate a normalized Chilean RUT without an external lookup."""
+    if not re.fullmatch(r'\d{7,8}[0-9K]', rut_key or ''):
+        return False
+
+    body, verifier = rut_key[:-1], rut_key[-1]
+    total = 0
+    factor = 2
+    for digit in reversed(body):
+        total += int(digit) * factor
+        factor = 2 if factor == 7 else factor + 1
+
+    result = 11 - (total % 11)
+    expected = '0' if result == 11 else 'K' if result == 10 else str(result)
+    return verifier == expected
+
+
+def _normalize_tax_type(value, tax_amount):
+    """Map common spreadsheet labels to the closed ERP tax catalogue."""
+    raw = str(value or '').strip()
+    normalized = slugify(raw).replace('-', ' ').upper()
+    compact = re.sub(r'[^A-Z0-9]', '', normalized)
+
+    if not compact:
+        return (
+            TaxTypeEnum.IVA_19 if tax_amount > 0 else TaxTypeEnum.EXENTO,
+            False,
+        )
+    if any(token in compact for token in ('EXENTO', 'EXENTA', 'NOAFECTO', 'NOAFECTA', 'SINIVA')) or compact in ('0', '0PORCIENTO'):
+        return TaxTypeEnum.EXENTO, False
+    if any(token in compact for token in ('HONORARIO', 'RETENCION', 'BOLETAHON')):
+        return TaxTypeEnum.HONORARIOS, False
+    if compact in ('IVA', 'IVA19', 'AFECTO', 'AFECTA', 'AFECTOIVA', '19', '19PORCIENTO') or compact.startswith('IVA19'):
+        return TaxTypeEnum.IVA_19, False
+
+    inferred = TaxTypeEnum.IVA_19 if tax_amount > 0 else TaxTypeEnum.EXENTO
+    return inferred, True
+
+
 # ---------------------------------------------------------------------------
 # 1. Generar plantilla descargable
 # ---------------------------------------------------------------------------
@@ -95,6 +158,7 @@ def generate_expense_template():
         'Obligatorio': [
             'Sí', 'Sí', 'Sí', 'Sí', 'No', 'No', 'No',
             'No', 'No', 'No', 'No', 'Sí', 'No', 'No', 'No', 'No',
+            'No', 'No',
         ],
         'Formato / Valores Aceptados': [
             'YYYY-MM-DD  (ej: 2026-09-10)',
@@ -105,14 +169,16 @@ def generate_expense_template():
             'Calculado automáticamente; puede dejarse en 0',
             'CLP  |  USD',
             'Sí  |  No',
-            'Email del responsable (debe existir en el sistema)',
+            'Informativo. El responsable será el usuario que importe el archivo',
             'BORRADOR  |  ENVIADO  |  APROBADO  |  REEMBOLSADO  |  OBSERVADO',
             'Nombre comercial del proveedor (referencial)',
             'RUT con puntos y guión  (ej: 76.123.456-K)',
+            'Folio único de la factura, boleta u otro documento (recomendado)',
             'Nombre de la región (ej: Región Metropolitana de Santiago)',
             'Nombre de la comuna',
             'Dejar en blanco; las evidencias se adjuntan en el sistema',
             'Suma de Monto Neto + Monto Impuesto (puede calcularse con fórmula)',
+            'Código de OC registrada para el mismo proyecto y proveedor (opcional)',
         ],
     })
 
@@ -167,10 +233,12 @@ def export_expenses_to_excel(queryset):
             'Estado de Rendición': estado_rendicion,
             'Proveedor Nombre': exp.vendor.name if exp.vendor else '',
             'Proveedor RUT': exp.vendor.rut if exp.vendor else '',
+            'N° Documento': exp.document_number or '',
             'Región': exp.region or '',
             'Comuna': exp.comuna or '',
             'Evidencia': '',  # Las evidencias viven en S3; no se exportan inline
             'Total': total,
+                    'Orden de Compra': exp.purchase_order.code if exp.purchase_order else '',
         })
 
     df = pd.DataFrame(data, columns=TEMPLATE_COLUMNS) if data else pd.DataFrame(columns=TEMPLATE_COLUMNS)
@@ -189,7 +257,7 @@ def export_expenses_to_excel(queryset):
 # 3. Importar gastos desde Excel
 # ---------------------------------------------------------------------------
 
-def import_expenses_from_excel(file, user):
+def _process_expenses_from_excel(file, user, *, persist):
     """
     Imports Expenses from an .xlsx/.xls file conforming to the canonical template.
 
@@ -197,17 +265,35 @@ def import_expenses_from_excel(file, user):
       - First tries to match exact canonical column names.
       - Falls back to keyword-based fuzzy matching for each required field.
 
-    Returns: (success_count: int, errors: list[str])
-    Behaviour: Atomic transaction — any row error rolls back ALL changes.
+    Returns structured row errors and counts. When persist is false, this only
+    validates and performs no writes.
     """
     # ---- Leer archivo ----
     try:
-        df = pd.read_excel(file, dtype=str)  # dtype=str evita conversiones silenciosas
+        file.seek(0)
+        workbook_bytes = file.read()
+        if isinstance(workbook_bytes, str):
+            workbook_bytes = workbook_bytes.encode()
+        source_hash = hashlib.sha256(workbook_bytes).hexdigest()
+        df = pd.read_excel(io.BytesIO(workbook_bytes), dtype=str)  # dtype=str evita conversiones silenciosas
     except Exception as e:
-        return 0, [f"Error al leer el archivo Excel. Verifique que sea .xlsx o .xls: {str(e)}"]
+        logger.info('Unable to read expense import workbook: %s', e)
+        return {
+            'row_count': 0,
+            'valid_rows': 0,
+            'review_rows': 0,
+            'imported_count': 0,
+            'errors': [{'row': None, 'message': 'No se pudo leer el Excel. Verifica que sea un archivo .xlsx o .xls válido.'}],
+        }
 
     if df.empty:
-        return 0, ["El archivo está vacío o no contiene filas de datos."]
+        return {
+            'row_count': 0,
+            'valid_rows': 0,
+            'review_rows': 0,
+            'imported_count': 0,
+            'errors': [{'row': None, 'message': 'El archivo está vacío o no contiene filas de datos.'}],
+        }
 
     columns = list(df.columns)
 
@@ -230,6 +316,9 @@ def import_expenses_from_excel(file, user):
     col_rendicion   = get_col('¿Rendición de Gastos?', 'rendicion', 'rendición')
     col_responsable = get_col('Responsable', 'responsable')
     col_prov_rut    = get_col('Proveedor RUT', 'proveedor rut', 'rut')
+    col_prov_name   = get_col('Proveedor Nombre', 'Nombre del Proveedor', 'Razón Social Proveedor')
+    col_document    = get_col('N° Documento', 'Nº Documento', 'Número Documento', 'Numero Documento', 'Folio', 'N° Factura')
+    col_purchase_order = get_col('Orden de Compra', 'orden de compra', 'código oc', 'codigo oc')
     col_region      = get_col('Región', 'region', 'región')
     col_comuna      = get_col('Comuna', 'comuna')
     # Evidencia y Total son columnas de solo lectura en import
@@ -239,16 +328,67 @@ def import_expenses_from_excel(file, user):
     if not col_fecha:    missing.append('Fecha')
     if not col_proyecto: missing.append('Centro de Costos/Proyecto')
     if not col_neto:     missing.append('Monto Neto (CLP)')
-    if not col_prov_rut: missing.append('Proveedor RUT')
+    # Proveedor RUT is optional. Rows without it are imported for later review.
 
     if missing:
-        return 0, [
-            f"Faltan columnas obligatorias: {', '.join(missing)}. "
-            "Por favor descargue y use la plantilla oficial."
-        ]
+        return {
+            'row_count': len(df),
+            'valid_rows': 0,
+            'review_rows': 0,
+            'imported_count': 0,
+            'errors': [{
+                'row': None,
+                'message': f"Faltan columnas obligatorias: {', '.join(missing)}. Por favor descarga y usa la plantilla oficial.",
+            }],
+        }
 
     errors = []
     success_count = 0
+    pending = []
+    pending_vendors = {}
+
+    def add_error(message, row=None):
+        errors.append({'row': row, 'message': message})
+
+    def flag_review(expense, message):
+        expense.needs_review = True
+        notes = [note.strip() for note in expense.review_notes.split(';') if note.strip()]
+        if message not in notes:
+            notes.append(message)
+        expense.review_notes = '; '.join(notes)
+
+    def result():
+        invalid_rows = {error['row'] for error in errors if error['row'] is not None}
+        valid_rows = sum(1 for row_num, _, _ in pending if row_num not in invalid_rows)
+        review_rows = sum(
+            1 for row_num, expense, _ in pending
+            if row_num not in invalid_rows and expense.needs_review
+        )
+        ordered_errors = sorted(errors, key=lambda error: (error['row'] is not None, error['row'] or 0))
+        return {
+            'row_count': len(df),
+            'valid_rows': valid_rows,
+            'review_rows': review_rows,
+            'imported_count': success_count,
+            'errors': ordered_errors,
+        }
+
+    seen_similar = {}
+    seen_documents = {}
+    projects = list(Project.objects.all())
+    project_codes = {p.code.casefold(): p for p in projects}
+    project_names = {p.name.casefold(): p for p in projects}
+    project_aliases = {
+        alias.value.casefold(): alias.project
+        for alias in ProjectAlias.objects.select_related('project').all()
+    }
+    vendors = {_normalize_rut(v.rut): v for v in Vendor.objects.all()}
+    from procurement.models import PurchaseOrder
+    purchase_orders = {
+        order.code.casefold(): order
+        for order in PurchaseOrder.objects.select_related('project', 'vendor').all()
+    }
+
 
     try:
         with transaction.atomic():
@@ -272,7 +412,7 @@ def import_expenses_from_excel(file, user):
                 if '76.123.456-K' in rut_raw or 'OBLIGATORIO' in rut_raw.upper():
                     continue
                 fecha_raw = val(col_fecha)
-                if not fecha_raw or fecha_raw.lower() in ('nan', 'fecha', ''):
+                if not any(val(col) for col in columns):
                     continue
 
                 # ---- Fecha ----
@@ -285,48 +425,73 @@ def import_expenses_from_excel(file, user):
                         if not expense_date:
                             raise ValueError
                 except Exception:
-                    errors.append(f"Fila {row_num}: Fecha inválida '{fecha_raw}'. Use formato YYYY-MM-DD.")
+                    add_error(f"Fecha inválida '{fecha_raw}'. Usa formato YYYY-MM-DD.", row_num)
                     continue
 
                 # ---- Proyecto / Centro de Costos ----
                 proj_raw = val(col_proyecto)
                 if not proj_raw:
-                    errors.append(f"Fila {row_num}: Centro de Costos/Proyecto es obligatorio.")
+                    add_error('Centro de Costos/Proyecto es obligatorio.', row_num)
                     continue
-                project = Project.objects.filter(code__iexact=proj_raw).first()
+                project_key = proj_raw.casefold()
+                project = (
+                    project_codes.get(project_key)
+                    or project_names.get(project_key)
+                    or project_aliases.get(project_key)
+                )
                 if not project:
-                    errors.append(f"Fila {row_num}: Proyecto/Centro '{proj_raw}' no encontrado en el sistema.")
+                    add_error(f"Proyecto/Centro '{proj_raw}' no encontrado en el sistema.", row_num)
                     continue
 
                 # ---- Monto Neto ----
                 neto_raw = val(col_neto)
                 amount_clp = _safe_decimal(neto_raw)
-                if not neto_raw or amount_clp == Decimal('0'):
-                    errors.append(f"Fila {row_num}: Monto Neto inválido o vacío '{neto_raw}'.")
+                if not neto_raw or not amount_clp.is_finite() or amount_clp <= Decimal('0'):
+                    add_error(f"Monto Neto inválido o vacío '{neto_raw}'.", row_num)
                     continue
 
-                # ---- Proveedor por RUT ----
-                if not rut_raw or rut_raw.lower() == 'nan':
-                    errors.append(f"Fila {row_num}: Proveedor RUT es obligatorio.")
-                    continue
-
-                vendor = Vendor.objects.filter(rut__iexact=rut_raw).first()
-                if not vendor:
-                    # Intentar sin puntos (ej: "76123456-K")
-                    rut_clean = rut_raw.replace('.', '').replace(' ', '')
-                    vendor = Vendor.objects.filter(rut__iexact=rut_clean).first()
-                if not vendor:
-                    errors.append(f"Fila {row_num}: Proveedor con RUT '{rut_raw}' no existe. Créelo primero en Proveedores.")
-                    continue
-
-                # ---- Tipo de Impuesto ----
-                tax_raw = val(col_tax_type).upper()
-                if 'EXENTO' in tax_raw:
-                    tax_type = TaxTypeEnum.EXENTO
-                elif 'HONORARIO' in tax_raw or '13' in tax_raw:
-                    tax_type = TaxTypeEnum.HONORARIOS
+                # ---- Proveedor ----
+                # A new valid RUT creates a reviewable vendor. Without a RUT,
+                # retain the source name on the expense and flag it for review.
+                vendor_name = val(col_prov_name)
+                rut_key = _normalize_rut(rut_raw) if rut_raw else ''
+                vendor = None
+                vendor_requires_review = False
+                if rut_key:
+                    if not _valid_rut_key(rut_key):
+                        add_error(f"RUT de proveedor inválido '{rut_raw}'.", row_num)
+                        continue
+                    vendor = vendors.get(rut_key) or pending_vendors.get(rut_key)
+                    if not vendor:
+                        formatted_rut = _format_rut(rut_key)
+                        vendor = Vendor(
+                            rut=formatted_rut,
+                            name=(vendor_name or f'Proveedor {formatted_rut}')[:200],
+                            provider_type='AMBOS',
+                            needs_review=True,
+                        )
+                        pending_vendors[rut_key] = vendor
+                    vendor_requires_review = bool(vendor.needs_review)
                 else:
-                    tax_type = TaxTypeEnum.IVA_19  # default
+                    vendor_requires_review = True
+                    vendor_name = vendor_name or 'Proveedor no informado'
+
+                purchase_order = None
+                purchase_order_raw = val(col_purchase_order)
+                if purchase_order_raw:
+                    purchase_order = purchase_orders.get(purchase_order_raw.casefold())
+                    if not purchase_order:
+                        add_error(f"Orden de Compra '{purchase_order_raw}' no encontrada.", row_num)
+                        continue
+                    if purchase_order.project_id != project.pk:
+                        add_error('La Orden de Compra pertenece a otro proyecto.', row_num)
+                        continue
+                    if vendor is None or purchase_order.vendor_id != vendor.pk:
+                        add_error('La Orden de Compra pertenece a otro proveedor.', row_num)
+                        continue
+                    if purchase_order.status == 'CANCELADA':
+                        add_error('No se puede imputar un gasto a una Orden de Compra cancelada.', row_num)
+                        continue
 
                 # ---- Montos opcionales ----
                 tax_amount = _safe_decimal(val(col_tax_amount))
@@ -334,20 +499,30 @@ def import_expenses_from_excel(file, user):
                 if total_clp == Decimal('0'):
                     total_clp = amount_clp + tax_amount
 
+                # ---- Tipo de Impuesto ----
+                tax_raw = val(col_tax_type)
+                tax_type, tax_requires_review = _normalize_tax_type(
+                    tax_raw,
+                    tax_amount,
+                )
+
                 # ---- Moneda ----
                 moneda_raw = val(col_moneda).upper()
+                if moneda_raw not in ('', 'CLP', 'USD'):
+                    add_error('Moneda inválida. Usa CLP o USD.', row_num)
+                    continue
                 currency = CurrencyEnum.USD if moneda_raw == 'USD' else CurrencyEnum.CLP
 
                 # ---- Rendición ----
                 rendicion_raw = val(col_rendicion).upper()
                 is_reimbursement = rendicion_raw in ('SÍ', 'SI', 'S', 'YES', 'Y', '1', 'TRUE')
 
-                # ---- Responsable (por email) ----
+                # ---- Responsable ----
+                # The importing user owns every row. Keep the spreadsheet value
+                # only for traceability; it never blocks the import.
                 responsable_raw = val(col_responsable)
-                responsible_person = None
-                if responsable_raw and '@' in responsable_raw:
-                    email_clean = responsable_raw.split('(')[0].strip()
-                    responsible_person = User.objects.filter(email__iexact=email_clean).first()
+                responsible_person = user
+                document_number = val(col_document) or None
 
                 # ---- Región y Comuna ----
                 region_val = val(col_region) or None
@@ -358,6 +533,7 @@ def import_expenses_from_excel(file, user):
                     user=user,
                     vendor=vendor,
                     project=project,
+                    purchase_order=purchase_order,
                     date=expense_date,
                     amount_clp=amount_clp,
                     tax_type=tax_type,
@@ -366,28 +542,158 @@ def import_expenses_from_excel(file, user):
                     currency=currency,
                     is_reimbursement=is_reimbursement,
                     responsible_person=responsible_person,
+                    responsible_name=responsable_raw,
+                    document_number=document_number,
+                    vendor_name=vendor_name,
+                    tax_type_source=tax_raw,
+                    needs_review=vendor_requires_review or tax_requires_review,
+                    review_notes='; '.join(filter(None, [
+                        'Proveedor pendiente de completar o revisar' if vendor_requires_review else '',
+                        f"Tipo de impuesto original pendiente de revisar: {tax_raw}" if tax_requires_review else '',
+                    ])),
                     region=region_val,
                     comuna=comuna_val,
                     description=f"Importado masivamente — {proj_raw}",
+                    import_source_hash=source_hash,
+                    import_source_row=row_num,
                 )
 
-                if currency == CurrencyEnum.USD:
-                    expense.amount_usd = amount_clp
+                # Columns are always denominated in CLP, including imported USD originals.
+                from django.core.exceptions import ValidationError
+                duplicate_vendor_key = rut_key or f"NAME:{vendor_name.casefold()}"
+                if document_number:
+                    document_key = (duplicate_vendor_key, document_number.casefold())
+                    if document_key in seen_documents:
+                        add_error(
+                            f"El documento '{document_number}' ya aparece en la fila {seen_documents[document_key]} para el mismo proveedor.",
+                            row_num,
+                        )
+                        continue
+                    seen_documents[document_key] = row_num
 
-                expense.save()
-                success_count += 1
+                similar_key = (duplicate_vendor_key, expense_date, amount_clp)
+                if similar_key in seen_similar:
+                    first_row, first_expense = seen_similar[similar_key]
+                    note = f'Posible coincidencia con otra fila del archivo (filas {first_row} y {row_num})'
+                    flag_review(first_expense, note)
+                    flag_review(expense, note)
+                else:
+                    seen_similar[similar_key] = (row_num, expense)
+                if not tax_amount.is_finite() or not total_clp.is_finite() or tax_amount < 0 or total_clp < 0:
+                    add_error('Los montos deben ser finitos y no negativos.', row_num)
+                    continue
+                try:
+                    exclude = ['expense_code']
+                    if vendor is not None and vendor.pk is None:
+                        exclude.append('vendor')
+                    expense.full_clean(
+                        exclude=exclude,
+                        validate_unique=False,
+                        validate_constraints=False,
+                    )
+                except ValidationError as exc:
+                    add_error(' '.join(exc.messages), row_num)
+                    continue
+                pending.append((row_num, expense, rut_key))
 
+            if not pending and not errors:
+                add_error('El archivo solo contiene ejemplos o filas vacías.')
+            if persist:
+                # Serialize importers using the existing project rows, in a stable order.
+                list(Project.objects.select_for_update().filter(
+                    pk__in={expense.project_id for _, expense, _ in pending}
+                ).order_by('pk'))
+                resolved_vendors = {
+                    _normalize_rut(vendor.rut): vendor
+                    for vendor in Vendor.objects.select_for_update().all()
+                }
+                for _, expense, rut_key in pending:
+                    if rut_key and rut_key in resolved_vendors:
+                        expense.vendor = resolved_vendors[rut_key]
+            previously_imported_rows = set(Expense.objects.filter(
+                import_source_hash=source_hash,
+                import_source_row__in=[row_num for row_num, _, _ in pending],
+            ).values_list('import_source_row', flat=True))
+            for row_num, _, _ in pending:
+                if row_num in previously_imported_rows:
+                    add_error('Esta fila ya fue importada anteriormente desde el mismo archivo.', row_num)
+
+            existing_documents = set(Expense.objects.filter(
+                vendor_id__in={expense.vendor_id for _, expense, _ in pending if expense.vendor_id},
+                document_number__isnull=False,
+            ).exclude(document_number='').values_list('vendor__rut', 'document_number'))
+            existing_documents = {
+                (_normalize_rut(rut), document.casefold())
+                for rut, document in existing_documents
+            }
+            existing_similar = set(Expense.objects.filter(
+                vendor_id__in={expense.vendor_id for _, expense, _ in pending if expense.vendor_id},
+                date__in={expense.date for _, expense, _ in pending}
+            ).values_list('vendor__rut', 'date', 'amount_clp'))
+            existing_similar = {
+                (_normalize_rut(rut), expense_date, amount)
+                for rut, expense_date, amount in existing_similar
+            }
+            for row_num, expense, rut_key in pending:
+                if (
+                    rut_key
+                    and expense.document_number
+                    and (rut_key, expense.document_number.casefold()) in existing_documents
+                ):
+                    add_error(
+                        f"El documento '{expense.document_number}' ya fue registrado para este proveedor.",
+                        row_num,
+                    )
+                elif rut_key and (rut_key, expense.date, expense.amount_clp) in existing_similar:
+                    flag_review(expense, 'Coincide en proveedor, fecha y monto con un gasto existente')
             if errors:
-                raise ValueError("Errores de validación en una o más filas.")
+                return result()
+            if persist:
+                for rut_key, vendor in pending_vendors.items():
+                    if rut_key not in resolved_vendors:
+                        vendor.save()
+                        resolved_vendors[rut_key] = vendor
+                for _, expense, rut_key in pending:
+                    if rut_key:
+                        expense.vendor = resolved_vendors[rut_key]
+                    expense.save()
+                    success_count += 1
 
     except ValueError:
         if not errors:
-            errors.append("Error inesperado durante la importación.")
+            add_error('No se pudo procesar la importación.')
     except Exception as e:
-        traceback.print_exc()
-        errors.append(f"Error inesperado: {str(e)}")
+        logger.exception('Unexpected error processing expense import')
+        add_error('No se pudo procesar la importación.')
 
-    if errors:
-        return 0, errors
+    return result()
 
-    return success_count, []
+
+def preview_expenses_from_excel(file, user):
+    return _process_expenses_from_excel(file, user, persist=False)
+
+
+def import_expenses_from_excel_result(file, user):
+    return _process_expenses_from_excel(file, user, persist=True)
+
+
+def import_expenses_from_excel(file, user):
+    result = import_expenses_from_excel_result(file, user)
+    return result['imported_count'], [
+        f"Fila {error['row']}: {error['message']}" if error['row'] else error['message']
+        for error in result['errors']
+    ]
+
+
+def generate_import_error_report(errors):
+    dataframe = pd.DataFrame(
+        [{'Fila': error.get('row') or '', 'Error': error['message']} for error in errors],
+        columns=['Fila', 'Error'],
+    )
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        dataframe.to_excel(writer, index=False, sheet_name='Errores')
+        worksheet = writer.sheets['Errores']
+        worksheet.column_dimensions['A'].width = 12
+        worksheet.column_dimensions['B'].width = 90
+    return output.getvalue()

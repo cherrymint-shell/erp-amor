@@ -1,0 +1,19 @@
+{% if process_trace %}
+<section class="data-card process-trace" aria-labelledby="process-trace-title">
+  <div class="section-heading"><div><h3 id="process-trace-title">Trazabilidad documental</h3><p>Relación entre solicitud, compra, recepción, conciliación y registro financiero.</p></div></div>
+  <ol>
+    {% for step in process_trace %}
+    <li class="{% if step.done %}is-done{% endif %}"><span aria-hidden="true">{% if step.done %}✓{% else %}{{ forloop.counter }}{% endif %}</span><div><strong>{{ step.label }}</strong>{% if step.url %}<a href="{{ step.url }}">{{ step.value }}</a>{% else %}<small>{{ step.value }}</small>{% endif %}</div></li>
+    {% endfor %}
+  </ol>
+  {% if quantity_summary %}
+  <dl class="generation-summary process-comparison">
+    <div><dt>Cantidad solicitada</dt><dd>{{ quantity_summary.requested }}</dd></div>
+    <div><dt>Cantidad ordenada</dt><dd>{{ quantity_summary.ordered }}</dd></div>
+    <div><dt>Recepciones registradas</dt><dd>{{ quantity_summary.receipt_count }}</dd></div>
+    <div><dt>Neto ordenado</dt><dd>${{ quantity_summary.net_ordered|floatformat:0 }}</dd></div>
+    <div><dt>Neto facturado</dt><dd>${{ quantity_summary.net_invoiced|floatformat:0 }}</dd></div>
+  </dl>
+  {% endif %}
+</section>
+{% endif %}

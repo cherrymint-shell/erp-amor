@@ -7,8 +7,10 @@ from asgiref.sync import async_to_sync
 from django.template.loader import render_to_string
 from simple_history.models import HistoricalRecords
 
-from .models import Expense, AuditLog, Vendor, Project
-from talent.models import SpecialistCandidate
+from .models import Expense, ExpenseReport, AuditLog, Vendor, Project
+from talent.models import SpecialistCandidate, EvaluationRubric7D
+from procurement.models import PurchaseOrder, PurchaseRequisition
+from payroll.models import SalarySlip
 
 audit_logger = logging.getLogger('erp.audit')
 
@@ -32,47 +34,65 @@ def get_request_user():
 # ==========================================
 # 1. Real-time WebSocket Updates for Expenses
 # ==========================================
+def notify_expenses():
+    channel_layer = get_channel_layer()
+    if channel_layer:
+        try:
+            async_to_sync(channel_layer.group_send)('expenses_updates', {'type': 'expense_update'})
+        except Exception:
+            audit_logger.warning('No fue posible publicar la actualización de gastos.', exc_info=True)
+
+
 @receiver(post_save, sender=Expense)
-def expense_saved(sender, instance, created, **kwargs):
-    channel_layer = get_channel_layer()
-    if not channel_layer:
-        return
-    
-    html = render_to_string('expenses/partials/expense_row.html', {'expense': instance})
-    
-    if created:
-        payload = f'<tbody id="expenses-tbody" hx-swap-oob="afterbegin">{html}</tbody>'
-    else:
-        payload = html.replace('<tr ', '<tr hx-swap-oob="true" ')
-
-    try:
-        async_to_sync(channel_layer.group_send)(
-            'expenses_updates',
-            {
-                'type': 'expense_update',
-                'html': payload
-            }
-        )
-    except Exception as e:
-        audit_logger.warning(f"WebSocket send error on expense save: {e}")
-
 @receiver(post_delete, sender=Expense)
-def expense_deleted(sender, instance, **kwargs):
-    channel_layer = get_channel_layer()
-    if not channel_layer:
-        return
-    payload = f'<tr id="expense-{instance.id}" hx-swap-oob="outerHTML"></tr>'
-    
-    try:
-        async_to_sync(channel_layer.group_send)(
-            'expenses_updates',
-            {
-                'type': 'expense_update',
-                'html': payload
-            }
-        )
-    except Exception as e:
-        audit_logger.warning(f"WebSocket send error on expense delete: {e}")
+def expense_changed(sender, instance, **kwargs):
+    from django.db import transaction
+    if kwargs.get('signal') is post_save and not kwargs.get('raw'):
+        from expenses.services.notifications import sync_expense
+        sync_expense(instance)
+    transaction.on_commit(notify_expenses)
+
+
+@receiver(post_save, sender=ExpenseReport)
+def expense_report_changed(sender, instance, raw=False, **kwargs):
+    if not raw:
+        from expenses.services.notifications import sync_expense_report
+        sync_expense_report(instance)
+
+
+@receiver(post_save, sender=PurchaseRequisition)
+def requisition_changed(sender, instance, raw=False, **kwargs):
+    if not raw:
+        from expenses.services.notifications import sync_requisition
+        sync_requisition(instance)
+
+
+@receiver(post_save, sender=PurchaseOrder)
+def purchase_order_changed(sender, instance, raw=False, **kwargs):
+    if not raw:
+        from expenses.services.notifications import sync_purchase_order
+        sync_purchase_order(instance)
+
+
+@receiver(post_save, sender=SalarySlip)
+def salary_slip_changed(sender, instance, raw=False, **kwargs):
+    if not raw:
+        from expenses.services.notifications import sync_salary_slip
+        sync_salary_slip(instance)
+
+
+@receiver(post_save, sender=SpecialistCandidate)
+def candidate_work_changed(sender, instance, raw=False, **kwargs):
+    if not raw:
+        from expenses.services.notifications import sync_candidate
+        sync_candidate(instance)
+
+
+@receiver(post_save, sender=EvaluationRubric7D)
+def evaluation_work_changed(sender, instance, raw=False, **kwargs):
+    if not raw:
+        from expenses.services.notifications import sync_candidate
+        sync_candidate(instance.candidate)
 
 
 # ==========================================
@@ -152,6 +172,10 @@ def audit_specialist_deleted(sender, instance, **kwargs):
 
 @receiver(post_save, sender=Vendor)
 def audit_vendor_saved(sender, instance, created, **kwargs):
+    update_fields = set(kwargs.get('update_fields') or ())
+    if not created and update_fields and update_fields <= {'is_active', 'updated_at'}:
+        # The lifecycle service records archive/restore with actor and old/new state.
+        return
     user = get_request_user()
     action = "Creación de Proveedor" if created else "Actualización de Proveedor"
     desc = f"{'Registrado' if created else 'Actualizado'} proveedor {instance.name} (RUT: {instance.rut}) - Tipo: {instance.get_provider_type_display()}"

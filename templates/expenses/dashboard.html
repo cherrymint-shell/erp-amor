@@ -4,52 +4,57 @@
 
 {% block content %}
 <section class="page-view active">
+  <section class="role-home" aria-labelledby="role-home-title">
+    <div><span class="role-home__eyebrow">Espacio de trabajo</span><h1 id="role-home-title">{{ persona_title }}</h1><p>{{ persona_description }}</p></div>
+    <div class="role-home__actions">{% for action in role_actions %}<a class="btn-secondary" href="{{ action.url }}"><i data-lucide="{{ action.icon }}" aria-hidden="true"></i>{{ action.label }}</a>{% endfor %}</div>
+    <a class="role-home__pending" href="{% url 'work_inbox' %}"><strong>{{ pending_count }}</strong><span>pendientes activos</span></a>
+  </section>
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="layout-dashboard" style="color:var(--efintel-blue);"></i> EFINTEL ERP — Centro de Control Financiero</h2>
+      <h2><i data-lucide="layout-dashboard" class="tu-611edbc9"></i> EFINTEL ERP — Centro de Control Financiero</h2>
       <p>Supervisión consolidada con análisis interactivo — Power BI style</p>
     </div>
-    <div style="display:flex; gap:0.5rem; align-items:center;">
-      <span class="badge badge-blue"><i data-lucide="activity" style="width:12px;"></i> Plotly Interactive</span>
-      <span class="badge badge-emerald"><i data-lucide="shield-check" style="width:12px;"></i> Flujo 3 Pasos PMBOK</span>
+    <div class="page-actions">
+      <span class="badge badge-blue"><i data-lucide="activity" class="tu-9916d481"></i> Plotly Interactive</span>
+      <span class="badge badge-emerald"><i data-lucide="shield-check" class="tu-9916d481"></i> Flujo 3 Pasos PMBOK</span>
     </div>
   </div>
 
   <!-- SLICER BAR -->
-  <div id="slicer-bar" style="background:var(--efintel-light,#f1f5f9); border:1px solid #e2e8f0; border-radius:10px; padding:1rem 1.25rem; margin-bottom:1.5rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end;">
-    <div style="display:flex; flex-direction:column; gap:0.25rem;">
-      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Desde</label>
-      <input type="date" id="slicer-start" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit;">
+  <div id="slicer-bar" class="filter-panel">
+    <div class="filter-field">
+      <label for="slicer-start">Desde</label>
+      <input class="form-control" type="date" id="slicer-start">
     </div>
-    <div style="display:flex; flex-direction:column; gap:0.25rem;">
-      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Hasta</label>
-      <input type="date" id="slicer-end" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit;">
+    <div class="filter-field">
+      <label for="slicer-end">Hasta</label>
+      <input class="form-control" type="date" id="slicer-end">
     </div>
-    <div style="display:flex; flex-direction:column; gap:0.25rem;">
-      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Proyecto</label>
-      <select id="slicer-project" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit; min-width:180px;">
+    <div class="filter-field">
+      <label for="slicer-project">Proyecto</label>
+      <select class="form-control" id="slicer-project">
         <option value="">Todos los proyectos</option>
         {% for p in projects %}<option value="{{ p.id }}">{{ p.code }} – {{ p.name|truncatechars:30 }}</option>{% endfor %}
       </select>
     </div>
-    <div style="display:flex; flex-direction:column; gap:0.25rem;">
-      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Categoría</label>
-      <select id="slicer-category" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit; min-width:160px;">
+    <div class="filter-field">
+      <label for="slicer-category">Categoría</label>
+      <select class="form-control" id="slicer-category">
         <option value="">Todas las categorías</option>
         {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
       </select>
     </div>
-    <div style="display:flex; flex-direction:column; gap:0.25rem;">
-      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Moneda</label>
-      <select id="slicer-currency" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit;">
+    <div class="filter-field">
+      <label for="slicer-currency">Moneda</label>
+      <select class="form-control" id="slicer-currency">
         <option value="">Todas</option>
         <option value="CLP">CLP</option>
         <option value="USD">USD</option>
       </select>
     </div>
-    <div style="display:flex; flex-direction:column; gap:0.25rem;">
-      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Estado</label>
-      <select id="slicer-status" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit; min-width:160px;">
+    <div class="filter-field">
+      <label for="slicer-status">Estado</label>
+      <select class="form-control" id="slicer-status">
         <option value="">Todos los estados</option>
         <option value="EN_REVISION_DOCUMENTAL">En Revisión</option>
         <option value="SOLICITADO_FINANZAS">Solicitado Finanzas</option>
@@ -57,18 +62,18 @@
         <option value="OBSERVADO_RECHAZADO">Rechazado</option>
       </select>
     </div>
-    <div style="margin-left:auto; display:flex; gap:0.5rem;">
-      <button id="btn-apply-filter" class="btn-primary" type="button" style="display:flex;align-items:center;gap:0.4rem;">
-        <i data-lucide="filter" style="width:14px;"></i> Aplicar
+    <div class="filter-actions">
+      <button id="btn-apply-filter" class="btn-primary" type="button">
+        <i data-lucide="filter" class="tu-99d755a0"></i> Aplicar
       </button>
-      <button id="btn-clear-filter" class="btn-secondary" type="button" style="display:flex;align-items:center;gap:0.4rem;">
-        <i data-lucide="x" style="width:14px;"></i> Limpiar
+      <button id="btn-clear-filter" class="btn-secondary" type="button">
+        <i data-lucide="x" class="tu-99d755a0"></i> Limpiar
       </button>
     </div>
   </div>
 
   <!-- KPI CARDS -->
-  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:1.25rem; margin-bottom:1.5rem;">
+  <div class="metric-grid dashboard-metrics">
     <div class="kpi-card accent-blue">
       <div class="kpi-header"><span class="kpi-title">GASTO TOTAL FILTRADO</span><div class="kpi-icon"><i data-lucide="credit-card"></i></div></div>
       <div class="kpi-value" id="kpi-total-clp">— CLP</div>
@@ -87,64 +92,64 @@
   </div>
 
   <!-- LOADING / ERROR -->
-  <div id="dashboard-loading" style="display:none; text-align:center; padding:2rem; color:#64748b;">
-    <i data-lucide="loader-2" style="width:24px; animation:spin 1s linear infinite;"></i>
-    <p style="margin-top:0.5rem; font-size:0.9rem;">Cargando datos…</p>
+  <div id="dashboard-loading" class="tu-b39f379e">
+    <i data-lucide="loader-2" class="tu-427a736c"></i>
+    <p class="tu-b7d0815d">Cargando datos…</p>
   </div>
-  <div id="dashboard-error" style="display:none;" class="alert alert-error">Error al cargar los datos del dashboard.</div>
+  <div id="dashboard-error"  class="alert alert-error tu-c8be1ccb">Error al cargar los datos del dashboard.</div>
 
   <!-- CHARTS ROW 1 -->
-  <div style="display:grid; grid-template-columns:1fr 2fr; gap:1.25rem; margin-bottom:1.25rem;">
-    <div class="data-card" style="padding:1.25rem;">
-      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
-        <i data-lucide="pie-chart" style="width:14px;"></i> Distribución por Categoría
+  <div class="dashboard-grid dashboard-grid--wide-right">
+    <div class="data-card chart-card">
+      <h3 class="tu-2cfc1edb">
+        <i data-lucide="pie-chart" class="tu-99d755a0"></i> Distribución por Categoría
       </h3>
-      <div id="chart-category" style="height:260px;"></div>
+      <div id="chart-category" class="tu-6875f63b"></div>
     </div>
-    <div class="data-card" style="padding:1.25rem;">
-      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
-        <i data-lucide="bar-chart-2" style="width:14px;"></i> Top Proyectos / Centros por Gasto (CLP)
+    <div class="data-card chart-card">
+      <h3 class="tu-2cfc1edb">
+        <i data-lucide="bar-chart-2" class="tu-99d755a0"></i> Top Proyectos / Centros por Gasto (CLP)
       </h3>
-      <div id="chart-project" style="height:260px;"></div>
+      <div id="chart-project" class="tu-6875f63b"></div>
     </div>
   </div>
 
   <!-- CHARTS ROW 2 -->
-  <div style="display:grid; grid-template-columns:2fr 1fr; gap:1.25rem; margin-bottom:1.25rem;">
-    <div class="data-card" style="padding:1.25rem;">
-      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
-        <i data-lucide="trending-up" style="width:14px;"></i> Evolución Mensual de Gastos (CLP)
+  <div class="dashboard-grid dashboard-grid--wide-left">
+    <div class="data-card chart-card">
+      <h3 class="tu-2cfc1edb">
+        <i data-lucide="trending-up" class="tu-99d755a0"></i> Evolución Mensual de Gastos (CLP)
       </h3>
-      <div id="chart-monthly" style="height:240px;"></div>
+      <div id="chart-monthly" class="tu-87776cf4"></div>
     </div>
-    <div class="data-card" style="padding:1.25rem;">
-      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
-        <i data-lucide="circle-dot" style="width:14px;"></i> Estado de Aprobación
+    <div class="data-card chart-card">
+      <h3 class="tu-2cfc1edb">
+        <i data-lucide="circle-dot" class="tu-99d755a0"></i> Estado de Aprobación
       </h3>
-      <div id="chart-approval" style="height:240px;"></div>
+      <div id="chart-approval" class="tu-87776cf4"></div>
     </div>
   </div>
 
   <!-- CHARTS ROW 3 -->
-  <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-bottom:1.5rem;">
-    <div class="data-card" style="padding:1.25rem;">
-      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
-        <i data-lucide="coins" style="width:14px;"></i> Distribución por Moneda
+  <div class="dashboard-grid">
+    <div class="data-card chart-card">
+      <h3 class="tu-2cfc1edb">
+        <i data-lucide="coins" class="tu-99d755a0"></i> Distribución por Moneda
       </h3>
-      <div id="chart-currency" style="height:220px;"></div>
+      <div id="chart-currency" class="tu-b2aeda85"></div>
     </div>
-    <div class="data-card" style="padding:1.25rem;">
-      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
-        <i data-lucide="store" style="width:14px;"></i> Top 10 Proveedores
+    <div class="data-card chart-card">
+      <h3 class="tu-2cfc1edb">
+        <i data-lucide="store" class="tu-99d755a0"></i> Top 10 Proveedores
       </h3>
-      <div id="chart-vendor" style="height:220px;"></div>
+      <div id="chart-vendor" class="tu-b2aeda85"></div>
     </div>
   </div>
 
   <!-- RECENT EXPENSES TABLE -->
   <div class="data-card">
     <div class="data-card-header">
-      <div style="font-weight:700; font-size:0.95rem; color:var(--efintel-dark);">Últimas Erogaciones Registradas (Flujo ERP)</div>
+      <div class="tu-bb03a10d">Últimas Erogaciones Registradas (Flujo ERP)</div>
     </div>
     <div class="data-table-wrapper">
       <table class="data-table">
@@ -157,21 +162,21 @@
         <tbody>
           {% for expense in recent_expenses %}
           <tr>
-            <td style="font-size:0.75rem; font-weight:600;">{{ expense.date|date:"d/m/Y" }}</td>
+            <td class="tu-8ecc07fe">{{ expense.date|date:"d/m/Y" }}</td>
             <td>
-              <span class="project-tag" {% if expense.project.type == 'GASTO_OPERACIONAL_OVERHEAD' %}style="background:#e2e8f0; color:#475569;"{% endif %}>
+              <span class="project-tag tu-85c151d7" {% if expense.project.type == 'GASTO_OPERACIONAL_OVERHEAD' %}{% endif %}>
                 {{ expense.project.code }}
               </span>
             </td>
-            <td style="font-weight:600; color:var(--efintel-dark);">
+            <td class="tu-fb693dff">
                 {{ expense.description|truncatechars:50 }}<br>
-                <span style="font-size:0.65rem; color:var(--efintel-gray);">{{ expense.responsible_person.username|default:expense.user.username }}</span>
+                <span class="tu-571f5a93">{{ expense.responsible_person.username|default:expense.user.username }}</span>
                 {% if expense.documents.all %}
-                <div style="margin-top:0.25rem; display:flex; flex-direction:column; gap:0.2rem;">
+                <div class="tu-36bcaffe">
                     {% for doc in expense.documents.all %}
-                    <div style="display:inline-flex; align-items:center; gap:0.3rem;">
-                        <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;">
-                            <i data-lucide="paperclip" style="width:10px;"></i> {{ doc.title|default:doc.file.name|truncatechars:20 }}
+                    <div class="tu-e62bee88">
+                        <a href="{{ doc.file.url }}" target="_blank" class="tu-3d813d8f">
+                            <i data-lucide="paperclip" class="tu-67b65a00"></i> {{ doc.title|default:doc.file.name|truncatechars:20 }}
                         </a>
                     </div>
                     {% endfor %}
@@ -180,34 +185,34 @@
             </td>
             <td class="amount-cell">
               <div>${{ expense.amount_clp|floatformat:"0"|intcomma }} CLP</div>
-              <div style="font-size:0.68rem; color:var(--efintel-gray);">${{ expense.amount_usd|floatformat:"2"|intcomma }} USD</div>
+              <div class="tu-0bafdcf5">${{ expense.amount_usd|floatformat:"2"|intcomma }} USD</div>
             </td>
             <td>
                 {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
-                    <span class="badge badge-amber"><i data-lucide="clock" style="width:12px;"></i> En Revisión</span>
+                    <span class="badge badge-amber"><i data-lucide="clock" class="tu-9916d481"></i> En Revisión</span>
                 {% elif expense.approval_status == 'SOLICITADO_FINANZAS' %}
-                    <span class="badge badge-blue"><i data-lucide="send" style="width:12px;"></i> Solicitado Finanzas</span>
+                    <span class="badge badge-blue"><i data-lucide="send" class="tu-9916d481"></i> Solicitado Finanzas</span>
                 {% elif expense.approval_status == 'LIBERADO_PAGADO' %}
-                    <span class="badge badge-emerald"><i data-lucide="check-check" style="width:12px;"></i> Pagado</span>
+                    <span class="badge badge-emerald"><i data-lucide="check-check" class="tu-9916d481"></i> Pagado</span>
                 {% else %}
-                    <span class="badge badge-red"><i data-lucide="x-circle" style="width:12px;"></i> Rechazado</span>
+                    <span class="badge badge-red"><i data-lucide="x-circle" class="tu-9916d481"></i> Rechazado</span>
                 {% endif %}
             </td>
             <td>
-              <div style="display:flex; gap:0.3rem;">
+              <div class="tu-ae0dab2f">
                 {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
-                    <form method="post" action="{% url 'approve_expense' expense.id 'solicitar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background:var(--efintel-blue);" title="Elevar a Finanzas"><i data-lucide="arrow-right"></i></button></form>
+                    <form method="post" action="{% url 'approve_expense' expense.id 'solicitar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-primary tu-3823fabf"  title="Elevar a Finanzas"><i data-lucide="arrow-right"></i></button></form>
                 {% endif %}
                 {% if expense.approval_status == 'SOLICITADO_FINANZAS' and erp_finance or request.user.is_superuser %}
-                    <form method="post" action="{% url 'approve_expense' expense.id 'pagar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background:var(--efintel-success);" title="Liberar Pago"><i data-lucide="check"></i></button></form>
-                    <form method="post" action="{% url 'approve_expense' expense.id 'rechazar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-danger" style="padding:0.3rem; font-size:0.65rem;" title="Rechazar"><i data-lucide="x"></i></button></form>
+                    <form method="post" action="{% url 'approve_expense' expense.id 'pagar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-primary tu-4888d323"  title="Liberar Pago"><i data-lucide="check"></i></button></form>
+                    <form method="post" action="{% url 'approve_expense' expense.id 'rechazar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-danger tu-a65263b6"  title="Rechazar"><i data-lucide="x"></i></button></form>
                 {% endif %}
-                <a href="{% url 'expense_edit' expense.id %}" class="btn-secondary" style="padding:0.3rem; font-size:0.65rem; background:var(--efintel-blue); color:white;" title="Editar"><i data-lucide="pencil" style="width:12px;"></i></a>
+                <a href="{% url 'expense_edit' expense.id %}" class="btn-secondary tu-b194cf2c"  title="Editar"><i data-lucide="pencil" class="tu-9916d481"></i></a>
               </div>
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--efintel-gray);">No hay erogaciones recientes.</td></tr>
+          <tr><td colspan="6" class="tu-a7466813">No hay erogaciones recientes.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -217,9 +222,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<style>
-@keyframes spin { to { transform: rotate(360deg); } }
-</style>
 <script>
 (function() {
   const COLORS = [
@@ -314,7 +316,7 @@
     document.getElementById('kpi-total-usd').textContent =
       '$' + Number(kpis.total_usd).toLocaleString('es-CL', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' USD';
     document.getElementById('kpi-count').innerHTML =
-      Number(kpis.count).toLocaleString('es-CL') + ' <span style="font-size:1rem;">transacciones</span>';
+      Number(kpis.count).toLocaleString('es-CL') + ' <span class="tu-f2ea5fc1">transacciones</span>';
   }
 
   function fetchDashboard() {

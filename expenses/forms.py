@@ -3,9 +3,11 @@ import logging
 
 logger = logging.getLogger(__name__)
 from django.contrib.auth.models import User, Group
+from django.contrib.auth import password_validation
+from django.db import transaction
 from django.db.models import Q
 from .models import (
-    Expense, Project, Category, SystemSetting, UserProfile, Document,
+    Expense, Project, ProjectAlias, Category, SystemSetting, UserProfile, Document,
     CurrencyEnum, ExpenseTypeEnum, Vendor, VehicleOwnershipEnum,
     ExpenseReport, VehicleLog, ExpenseReportStatusEnum
 )
@@ -127,7 +129,7 @@ class ExpenseForm(forms.ModelForm):
     class Meta:
         model = Expense
         fields = [
-            'project', 'category', 'is_reimbursement', 'report', 'document_number', 'amount_clp', 'tax_type', 'tax_amount_clp', 'specific_tax_clp', 'total_amount_clp', 'currency', 'responsible_person', 'date', 
+            'project', 'purchase_order', 'category', 'is_reimbursement', 'report', 'document_number', 'amount_clp', 'tax_type', 'tax_amount_clp', 'specific_tax_clp', 'total_amount_clp', 'currency', 'responsible_person', 'date',
             'description', 'vendor', 'region', 'comuna', 'vehicle_ownership'
         ]
         widgets = {
@@ -145,9 +147,23 @@ class ExpenseForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['project'].queryset = Project.objects.filter(parent__parent__isnull=False)
+        self.fields['project'].queryset = Project.objects.filter(parent__parent__isnull=False, is_active=True)
+        self.fields['category'].queryset = Category.objects.filter(children__isnull=True, is_active=True)
+        self.fields['vendor'].queryset = Vendor.objects.filter(is_active=True)
+        self.fields['responsible_person'].queryset = User.objects.filter(is_active=True)
         self.fields['project'].required = False
-        self.fields['category'].queryset = Category.objects.filter(children__isnull=True)
+        from procurement.models import PurchaseOrder, PurchaseOrderStatusEnum
+        self.fields['purchase_order'].queryset = PurchaseOrder.objects.none()
+        project_id = self.data.get('project') or getattr(self.instance, 'project_id', None)
+        vendor_id = self.data.get('vendor') or getattr(self.instance, 'vendor_id', None)
+        if project_id:
+            purchase_orders = PurchaseOrder.objects.filter(project_id=project_id).exclude(
+                status=PurchaseOrderStatusEnum.CANCELADA,
+            )
+            if vendor_id:
+                purchase_orders = purchase_orders.filter(vendor_id=vendor_id)
+            self.fields['purchase_order'].queryset = purchase_orders.order_by('-issue_date')
+        self.fields['purchase_order'].required = False
         if 'specific_tax_clp' in self.fields:
             self.fields['specific_tax_clp'].required = False
         if 'currency' in self.fields:
@@ -176,6 +192,17 @@ class ExpenseForm(forms.ModelForm):
             return Decimal(data_clean)
         except Exception:
             raise forms.ValidationError("Ingrese un monto válido (ej: 1.450.000).")
+
+    def clean(self):
+        cleaned_data = super().clean()
+        purchase_order = cleaned_data.get('purchase_order')
+        project = cleaned_data.get('project')
+        vendor = cleaned_data.get('vendor')
+        if purchase_order and project and purchase_order.project_id != project.pk:
+            self.add_error('purchase_order', 'La orden debe pertenecer al mismo proyecto.')
+        if purchase_order and vendor and purchase_order.vendor_id != vendor.pk:
+            self.add_error('purchase_order', 'La orden debe pertenecer al mismo proveedor.')
+        return cleaned_data
 
     def clean_tax_amount_clp(self):
         data = self.cleaned_data.get('tax_amount_clp', '')
@@ -406,7 +433,7 @@ class ExpenseReportForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['project'].queryset = Project.objects.filter(parent__parent__isnull=False)
+        self.fields['project'].queryset = Project.objects.filter(parent__parent__isnull=False, is_active=True)
 
 
 class VehicleLogForm(forms.ModelForm):
@@ -432,7 +459,7 @@ class VehicleLogForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['project'].queryset = Project.objects.filter(parent__parent__isnull=False)
+        self.fields['project'].queryset = Project.objects.filter(parent__parent__isnull=False, is_active=True)
 
 
 class ProjectForm(forms.ModelForm):
@@ -454,13 +481,25 @@ class ProjectForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['category'].queryset = Category.objects.filter(children__isnull=True)
+        self.fields['category'].queryset = Category.objects.filter(children__isnull=True, is_active=True)
+        self.fields['parent'].queryset = Project.objects.filter(is_active=True)
+        self.fields['manager'].queryset = User.objects.filter(is_active=True)
         self.fields['category'].required = False
         self.fields['parent'].required = False
         self.fields['assigned_budget_usd'].required = False
         self.fields['assigned_budget_clp'].required = False
         self.fields['total_income_clp'].required = False
         self.fields['description'].required = False
+
+
+ProjectAliasFormSet = forms.inlineformset_factory(
+    Project,
+    ProjectAlias,
+    fields=['value'],
+    extra=2,
+    can_delete=True,
+    widgets={'value': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: Área I+D+i'})},
+)
 
 
 class ProjectPhaseForm(forms.ModelForm):
@@ -487,15 +526,20 @@ class CategoryForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'rows': 3}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['parent'].queryset = Category.objects.filter(is_active=True)
+
 
 class VendorForm(forms.ModelForm):
     class Meta:
         model = Vendor
-        fields = ['rut', 'name', 'provider_type', 'business_line', 'bank', 'account_type', 'account_number', 'email', 'payment_terms']
+        fields = ['rut', 'name', 'provider_type', 'needs_review', 'business_line', 'bank', 'account_type', 'account_number', 'email', 'payment_terms']
         widgets = {
             'rut': forms.TextInput(attrs={'class': 'form-control', 'required': 'required', 'pattern': '^[0-9]+-[0-9kK]$', 'title': 'Formato válido: 12345678-9'}),
             'name': forms.TextInput(attrs={'class': 'form-control', 'required': 'required'}),
             'provider_type': forms.Select(attrs={'class': 'form-control'}),
+            'needs_review': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
         }
 
@@ -560,6 +604,20 @@ class ResponsableForm(forms.Form):
             raise forms.ValidationError("Este nombre de usuario ya está registrado.")
         return username
 
+    def clean(self):
+        cleaned_data = super().clean()
+        password = cleaned_data.get('password')
+        if not self.instance and not password:
+            self.add_error('password', 'Define una contraseña inicial para el responsable.')
+        if password:
+            candidate = self.instance or User(username=cleaned_data.get('username', ''))
+            try:
+                password_validation.validate_password(password, candidate)
+            except forms.ValidationError as exc:
+                self.add_error('password', exc)
+        return cleaned_data
+
+    @transaction.atomic
     def save(self):
         username = self.cleaned_data.get('username')
         password = self.cleaned_data.get('password')
@@ -578,11 +636,10 @@ class ResponsableForm(forms.Form):
         else:
             user = User.objects.create_user(username=username, email=email, password=password)
 
-        if role.name == 'Administrador' or role.name == 'Administrador Finanzas':
-            user.is_staff = True
-            user.is_superuser = True
-        else:
-            user.is_staff = False
+        # Los permisos del ERP se administran mediante grupos. Finanzas nunca
+        # debe obtener privilegios globales de superusuario por este formulario.
+        user.is_staff = role.name in ('Administrador', 'Administrador Finanzas')
+        if not (self.instance and self.instance.is_superuser):
             user.is_superuser = False
 
         user.save()

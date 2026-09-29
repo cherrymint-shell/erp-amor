@@ -5,12 +5,12 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="file-spreadsheets" style="color:var(--efintel-blue);"></i> Informes y Rendiciones de Gastos</h2>
+      <h2><i data-lucide="file-spreadsheets" class="tu-611edbc9"></i> Informes y Rendiciones de Gastos</h2>
       <p>Agrupación de boletas/facturas por comisiones de servicio, viajes a faena y cajas chicas.</p>
     </div>
     <div>
-      <a href="{% url 'expense_report_create' %}" class="btn-primary" style="text-decoration:none;">
-        <i data-lucide="plus-circle" style="width:16px;"></i> + Nueva Rendición
+      <a href="{% url 'expense_report_create' %}" class="btn-primary tu-4edeb9e7" >
+        <i data-lucide="plus-circle" class="tu-3a0ec1f5"></i> + Nueva Rendición
       </a>
     </div>
   </div>
@@ -31,7 +31,7 @@
       <tbody>
         {% for rep in reports %}
         <tr>
-          <td><strong>{{ rep.report_code }}</strong></td>
+          <td><a href="{% url 'expense_report_detail' rep.pk %}"><strong>{{ rep.report_code }}</strong></a></td>
           <td>{{ rep.title }}</td>
           <td>{{ rep.user.username }}</td>
           <td>{{ rep.project.name }}</td>
@@ -41,7 +41,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="7" style="text-align:center; padding:2rem; color:var(--text-secondary);">
+          <td colspan="7" class="tu-2353e0b9">
             No hay informes de rendición registrados. <a href="{% url 'expense_report_create' %}">Crear el primero</a>.
           </td>
         </tr>

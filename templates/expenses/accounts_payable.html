@@ -2,15 +2,15 @@
 {% load humanize %}
 
 {% block content %}
-<div class="view-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+<div class="view-header tu-acc83783" >
     <div class="view-title">
         <h2>Cuentas por Pagar (CXP)</h2>
         <p>Consolidado de deudas por proveedor en estado Solicitado a Finanzas.</p>
     </div>
     {% if debts %}
     <div>
-        <a href="{% url 'export_bank_transfer_csv' %}" class="btn-primary" style="background: var(--efintel-blue); text-decoration: none; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.6rem 1rem;">
-            <i data-lucide="download" style="width:16px;"></i> Exportar Nómina de Transferencias (CSV)
+        <a href="{% url 'export_bank_transfer_csv' %}" class="btn-primary tu-50d325ed" >
+            <i data-lucide="download" class="tu-3a0ec1f5"></i> Exportar Nómina de Transferencias (CSV)
         </a>
     </div>
     {% endif %}
@@ -34,30 +34,30 @@
                 <tbody>
                     {% for debt in debts %}
                     <tr>
-                        <td style="font-weight: 600; color: var(--efintel-blue);">{{ debt.vendor__rut }}</td>
-                        <td style="font-weight: 600;">{{ debt.vendor__name }}</td>
+                        <td class="tu-268f713f">{{ debt.vendor__rut }}</td>
+                        <td class="tu-5c05f4af">{{ debt.vendor__name }}</td>
                         <td>
                             {% if debt.vendor__bank %}
-                                <div style="font-size: 0.85rem;">{{ debt.vendor__bank }}</div>
-                                <div style="font-size: 0.75rem; color: var(--efintel-gray);">{{ debt.vendor__account_type }} - {{ debt.vendor__account_number }}</div>
+                                <div class="tu-933a8ef2">{{ debt.vendor__bank }}</div>
+                                <div class="tu-dabbb948">{{ debt.vendor__account_type }} - {{ debt.vendor__account_number }}</div>
                             {% else %}
-                                <em style="color: var(--efintel-gray);">No registrados</em>
+                                <em class="tu-9831b561">No registrados</em>
                             {% endif %}
                         </td>
-                        <td style="text-align: center;"><span class="badge badge-amber">{{ debt.expense_count }} pendientes</span></td>
-                        <td class="amount-cell" style="font-size: 1rem; color: var(--efintel-danger);">
+                        <td class="tu-72a68ac3"><span class="badge badge-amber">{{ debt.expense_count }} pendientes</span></td>
+                        <td class="amount-cell tu-6b7f480f" >
                             ${{ debt.total_clp|floatformat:"0"|intcomma }}
                         </td>
-                        <td class="amount-cell" style="font-size: 0.85rem; color: var(--efintel-gray);">
+                        <td class="amount-cell tu-6f16da4d" >
                             ${{ debt.total_usd|floatformat:"2"|intcomma }}
                         </td>
                         <td>
-                            <a href="{% url 'expense_list' %}?vendor={{ debt.vendor__id }}" class="btn-primary" style="font-size: 0.75rem;">Ver Detalle</a>
+                            <a href="{% url 'expense_list' %}?vendor={{ debt.vendor__id }}" class="btn-primary tu-a2b44b15" >Ver Detalle</a>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" style="text-align: center; padding: 3rem; color: var(--efintel-gray);">
+                        <td colspan="7" class="tu-b411cb6a">
                             No hay cuentas por pagar pendientes en este momento.
                         </td>
                     </tr>

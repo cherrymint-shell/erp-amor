@@ -5,25 +5,25 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="file-check" style="color:var(--efintel-blue);"></i> Liquidaciones de Sueldo Mensuales</h2>
+      <h2><i data-lucide="file-check" class="tu-611edbc9"></i> Liquidaciones de Sueldo Mensuales</h2>
       <p>Procesamiento mensual de haberes, descuentos, emisión en PDF y libro de remuneraciones (LRE).</p>
     </div>
-    <div style="display:flex; gap:0.5rem;">
-      <a href="{% url 'payroll:slip_generate' %}" class="btn-primary" style="text-decoration:none;">
-        <i data-lucide="cpu" style="width:16px;"></i> Generar Cálculo Mensual
+    <div class="tu-d1b4842b">
+      <a href="{% url 'payroll:slip_generate' %}" class="btn-primary tu-4edeb9e7" >
+        <i data-lucide="cpu" class="tu-3a0ec1f5"></i> Generar Cálculo Mensual
       </a>
-      <a href="{% url 'payroll:export_previred' %}" class="btn-primary" style="background:#107c41; text-decoration:none;">
-        <i data-lucide="download" style="width:16px;"></i> Archivo Previred
+      <a href="{% url 'payroll:export_previred' %}" class="btn-primary tu-1190af35" >
+        <i data-lucide="download" class="tu-3a0ec1f5"></i> Archivo Previred
       </a>
     </div>
   </div>
 
   <div class="data-card" x-data="{ search: '' }">
-    <div style="padding:1rem; border-bottom:1px solid var(--border-color); display:flex; gap:1rem; align-items:flex-end;">
-      <form method="get" style="display:flex; gap:1rem; align-items:flex-end;">
+    <div class="tu-8d977967">
+      <form method="get" class="tu-845cf71f">
         <div>
-          <label style="font-size:0.8rem; font-weight:600; color:var(--text-secondary);">Mes</label>
-          <select name="month" class="form-control" style="min-width:120px;">
+          <label for="slip-month" class="tu-8b29a6e0">Mes</label>
+          <select id="slip-month" name="month" class="form-control tu-c7f080ac" >
             <option value="">Todos</option>
             <option value="1" {% if selected_month == '1' %}selected{% endif %}>Enero</option>
             <option value="2" {% if selected_month == '2' %}selected{% endif %}>Febrero</option>
@@ -40,17 +40,17 @@
           </select>
         </div>
         <div>
-          <label style="font-size:0.8rem; font-weight:600; color:var(--text-secondary);">Año</label>
-          <input type="number" name="year" value="{{ selected_year }}" class="form-control" min="2000" max="2100" style="width:100px;">
+          <label for="slip-year" class="tu-8b29a6e0">Año</label>
+          <input id="slip-year" type="number" name="year" value="{{ selected_year }}" class="form-control tu-af1d1644" min="2000" max="2100" >
         </div>
         <div>
-          <button type="submit" class="btn-primary" style="padding:0.5rem 1rem;">Filtrar</button>
+          <button type="submit" class="btn-primary tu-4491dbbc" >Filtrar</button>
         </div>
       </form>
-      <div style="flex:1;"></div>
+      <div class="tu-7623f055"></div>
       <div>
-        <label style="font-size:0.8rem; font-weight:600; color:var(--text-secondary);">Buscar Colaborador</label>
-        <input type="text" x-model="search" placeholder="Nombre o RUT..." class="form-control" style="min-width:250px;">
+        <label for="slip-search" class="tu-8b29a6e0">Buscar colaborador</label>
+        <input id="slip-search" type="search" x-model="search" placeholder="Nombre o RUT..." class="form-control tu-6c0f56ff" >
       </div>
     </div>
     <table class="data-table">
@@ -82,7 +82,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6" style="text-align:center; padding:2rem; color:var(--text-secondary);">
+          <td colspan="6" class="tu-2353e0b9">
             No hay liquidaciones emitidas para el periodo actual.
           </td>
         </tr>

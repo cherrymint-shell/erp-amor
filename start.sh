@@ -47,6 +47,19 @@ if [ "$START_MODE" == "1" ]; then
 
     echo -e "  ${GREEN}✅ Docker detectado.${NC}"
 
+    # Docker Desktop moderno incluye `docker compose`. Algunas versiones de
+    # macOS aún exponen el binario clásico `docker-compose`; ambos aceptan -f.
+    if docker compose version >/dev/null 2>&1; then
+        COMPOSE=(docker compose)
+    elif command -v docker-compose >/dev/null 2>&1; then
+        COMPOSE=(docker-compose)
+    else
+        echo -e "${RED}❌ Docker Compose no está disponible.${NC}"
+        echo "Actualiza Docker Desktop o instala el complemento Docker Compose."
+        exit 1
+    fi
+    COMPOSE_FILE="docker-compose.local.yml"
+
     if [ ! -f ".env" ]; then
         echo -e "  ${YELLOW}⚠ Archivo .env no encontrado. Creando desde .env.example...${NC}"
         cp .env.example .env
@@ -56,17 +69,17 @@ if [ "$START_MODE" == "1" ]; then
     fi
 
     echo -e "  ${BLUE}Construyendo y levantando contenedores (en 2do plano)...${NC}"
-    docker compose -f docker-compose.local.yml up --build -d
+    "${COMPOSE[@]}" -f "$COMPOSE_FILE" up --build -d
 
     echo -e "  ${BLUE}Aplicando migraciones en la Base de Datos...${NC}"
     sleep 3 # Esperar a que la DB levante completamente
-    docker compose -f docker-compose.local.yml exec web python manage.py migrate --verbosity 0
+    "${COMPOSE[@]}" -f "$COMPOSE_FILE" exec -T web python manage.py migrate --verbosity 0
     echo -e "  ${GREEN}✅ Migraciones aplicadas en el contenedor.${NC}"
 
     # Crear roles y usuarios si no existen
-    if ! docker compose -f docker-compose.local.yml exec web python -c "import os, django; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings'); django.setup(); from django.contrib.auth.models import User; exit(0 if User.objects.filter(username='admin').exists() else 1)" 2>/dev/null; then
+    if ! "${COMPOSE[@]}" -f "$COMPOSE_FILE" exec -T web python -c "import os, django; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings'); django.setup(); from django.contrib.auth.models import User; exit(0 if User.objects.filter(username='admin').exists() else 1)" 2>/dev/null; then
         echo -e "  ${YELLOW}⚠ Creando usuarios y roles base...${NC}"
-        docker compose -f docker-compose.local.yml exec web python manage.py setup_roles
+        "${COMPOSE[@]}" -f "$COMPOSE_FILE" exec -T web python manage.py setup_roles
     fi
 
     echo ""
@@ -76,15 +89,17 @@ if [ "$START_MODE" == "1" ]; then
     echo -e "${GREEN}${BOLD}  │  📋 Usa 'docker compose stop' para detener          │${NC}"
     echo -e "${GREEN}${BOLD}  └──────────────────────────────────────────────────────┘${NC}"
     
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        sleep 2 && open "${URL}" &
-    elif command -v xdg-open &> /dev/null; then
-        sleep 2 && xdg-open "${URL}" &
+    if [ "${OPEN_BROWSER:-0}" = "1" ]; then
+        if [[ "$OSTYPE" == "darwin"* ]]; then
+            sleep 2 && open "${URL}" &
+        elif command -v xdg-open &> /dev/null; then
+            sleep 2 && xdg-open "${URL}" &
+        fi
     fi
 
     # Mostrar logs en vivo del contenedor web
     echo -e "${CYAN}Mostrando logs del servidor web (Ctrl+C para salir, el contenedor seguirá corriendo):${NC}"
-    docker compose -f docker-compose.local.yml logs -f web
+    "${COMPOSE[@]}" -f "$COMPOSE_FILE" logs -f web
 
 else
     echo -e "\n${BLUE}➤ Iniciando en modo Local Nativo (Sin Docker)...${NC}"
@@ -133,10 +148,12 @@ else
     echo -e "${GREEN}${BOLD}  │  📋 Presiona Ctrl+C para detener el servidor        │${NC}"
     echo -e "${GREEN}${BOLD}  └──────────────────────────────────────────────────────┘${NC}"
 
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        sleep 2 && open "${URL}" &
-    elif command -v xdg-open &> /dev/null; then
-        sleep 2 && xdg-open "${URL}" &
+    if [ "${OPEN_BROWSER:-0}" = "1" ]; then
+        if [[ "$OSTYPE" == "darwin"* ]]; then
+            sleep 2 && open "${URL}" &
+        elif command -v xdg-open &> /dev/null; then
+            sleep 2 && xdg-open "${URL}" &
+        fi
     fi
 
     python manage.py runserver 0.0.0.0:${PORT}

@@ -43,6 +43,12 @@ class ThreeWayMatchingEngine:
                 'message': 'No se ha registrado aún la recepción conforme (Guía de Despacho / Acta) para esta OC.'
             }
 
+        import re
+        clean_rut = lambda value: re.sub(r'[^0-9K]', '', str(value).upper())
+        if goods_receipt.purchase_order_id != po.pk or clean_rut(dte_invoice_rut) != clean_rut(po.vendor.rut):
+            return {'status': 'RECHAZADO', 'is_match': False, 'price_difference': price_diff,
+                    'message': 'La recepción o el RUT de la factura no corresponde a esta orden.'}
+
         if not goods_receipt.technical_conformity:
             return {
                 'status': 'DISCREPANCIA_CANTIDAD',
@@ -52,7 +58,7 @@ class ThreeWayMatchingEngine:
             }
 
         # Check Price difference with 0% tolerance
-        if abs(price_diff) > cls.TOLERANCE_CLP:
+        if abs(price_diff) > cls.TOLERANCE_CLP or abs(total_diff) > cls.TOLERANCE_CLP:
             return {
                 'status': 'DISCREPANCIA_PRECIO',
                 'is_match': False,

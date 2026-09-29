@@ -12,32 +12,51 @@ services:
     environment:
     - DEBUG=1
     - USE_S3=${USE_S3:-False}
-    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+    - REDIS_URL=redis://redis:6379/0
     - DATABASE_URL=${DATABASE_URL:-sqlite:////app/db.sqlite3}
     - DIRECT_URL=${DIRECT_URL:-}
     - CONN_MAX_AGE=${CONN_MAX_AGE:-0}
     depends_on:
-    - redis
+      redis:
+        condition: service_healthy
 
   celery:
     build:
       context: .
       dockerfile: Dockerfile
-    command: celery -A config worker -l info
+    command: celery -A config worker -l info --concurrency=2
     volumes:
     - .:/app
+    - local_media:/app/media
     environment:
     - DEBUG=1
     - USE_S3=${USE_S3:-False}
-    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+    - REDIS_URL=redis://redis:6379/0
     - DATABASE_URL=${DATABASE_URL:-sqlite:////app/db.sqlite3}
     - DIRECT_URL=${DIRECT_URL:-}
     - CONN_MAX_AGE=${CONN_MAX_AGE:-0}
     depends_on:
-    - redis
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping --destination celery@$$HOSTNAME --timeout 5 | grep -q pong"]
+      interval: 60s
+      timeout: 15s
+      start_period: 60s
+      retries: 3
+    stop_grace_period: 30s
 
   redis:
     image: redis:7-alpine
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction
+    volumes:
+    - local_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     ports:
     - 6379:6379
 
@@ -51,3 +70,4 @@ services:
 
 volumes:
   local_media: null
+  local_redis_data: null

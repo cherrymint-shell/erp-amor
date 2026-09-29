@@ -119,3 +119,11 @@ class EvaluationRubric7DForm(forms.ModelForm):
             'dim_innovation_rndi': forms.NumberInput(attrs={'class': 'form-control rubro-slider-input', 'min': '0', 'max': '100', 'step': '1', 'id': 'dim_7', 'required': True}),
             'feedback': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Comentarios detallados de la evaluación...'}),
         }
+
+
+    def clean(self):
+        cleaned = super().clean()
+        for name, value in cleaned.items():
+            if name.startswith('dim_') and value is not None and not Decimal('0') <= value <= Decimal('100'):
+                self.add_error(name, 'La puntuación debe estar entre 0 y 100.')
+        return cleaned

@@ -42,7 +42,7 @@ El ERP EFINTEL está diseñado siguiendo una arquitectura de microservicios cont
 |  |                           |                                       |  |
 |  |   +-----------------------------------------------+               |  |
 |  |   |                    tax-api                    |               |  |
-|  |   |     (FastAPI Sidecar Tributario SII :8000)    |               |  |
+|  |   |   (FastAPI Servicio Tributario Interno :8000) |               |  |
 |  |   +-----------------------------------------------+               |  |
 |  +-------------------------------------------------------------------+  |
 +-------------------------------------------------------------------------+
@@ -73,6 +73,8 @@ Antes de desplegar el stack, asegúrese de que el servidor cumpla con los siguie
   - CPU: 2 vCPU o superior.
   - Memoria RAM: 4 GB o superior.
   - Almacenamiento: 40 GB SSD con soporte para volúmenes Docker.
+
+Redis requiere `vm.overcommit_memory=1` en el host para que la persistencia AOF y las operaciones internas sigan funcionando bajo presión de memoria. Configure este valor en `/etc/sysctl.conf`, aplíquelo durante la preparación del servidor y verifíquelo antes de publicar. El contenedor usa `noeviction` porque eliminar claves de forma automática puede descartar mensajes de Celery o eventos de Channels.
 
 ---
 
@@ -110,13 +112,14 @@ services:
       - "traefik.http.routers.${ROUTER_NAME}.tls.certresolver=le"
       - "traefik.http.services.${ROUTER_NAME}.loadbalancer.server.port=8000"
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
     mem_limit: 1g
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "384mb", "--maxmemory-policy", "noeviction"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -138,10 +141,13 @@ services:
     env_file: .env
     environment:
       REDIS_URL: redis://redis:6379/0
+    volumes:
+      - erp_media:/app/media
     networks:
       - internal
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
     mem_limit: 512m
 
   tax-api:
@@ -186,6 +192,7 @@ El archivo `.env` controla el comportamiento de seguridad, conexión a bases de 
 | `DATABASE_URL` | String | Sí | URI del Transaction Mode Pooler de Supabase PostgreSQL (puerto 6543): `postgresql://postgres.<project_ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true`. Diseñado para alta concurrencia multiplexando sobre el pool. |
 | `DIRECT_URL` | String | Sí | URI de Conexión Directa en Session Mode a Supabase PostgreSQL (puerto 5432): `postgresql://postgres.<project_ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`. Usada exclusivamente para migraciones (`migrate`) y operaciones DDL de esquema. |
 | `CONN_MAX_AGE` | Entero | No | Duración de conexiones persistentes en Django. **Debe ser `0`** al conectar a PgBouncer en Transaction Mode (puerto 6543) para liberar sockets al pool inmediatamente tras cada solicitud HTTP. |
+| `DB_CONNECT_TIMEOUT` | Entero | No | Segundos máximos para establecer conexión con PostgreSQL. El valor predeterminado es `5`, evitando que migraciones y comprobaciones de salud queden bloqueadas indefinidamente. |
 | `REDIS_URL` | String | Sí | URI interna del contenedor Redis: `redis://redis:6379/0`. |
 | `USE_S3` | Booleano | Sí | `True` para delegar archivos a Supabase S3 / AWS S3 (`False` para almacenamiento local). |
 | `AWS_ACCESS_KEY_ID` | String | Si `USE_S3=True`| ID de clave de acceso a Supabase Storage / S3. |
@@ -301,12 +308,14 @@ Al iniciar el contenedor `web`, el script `entrypoint.sh` ejecuta automáticamen
 - **Contenedor Web**:
   ```dockerfile
   HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:8000/login/ || exit 1
+    CMD curl -f http://localhost:8000/health/ready/ || exit 1
   ```
-  Si el servidor no responde con código HTTP 200 en `/login/` tras 3 intentos, Docker marcará el contenedor como `unhealthy`.
+  El endpoint valida conectividad a la base de datos externa y Redis; responde solo el estado y los indicadores de cada servicio. Si alguno no está disponible, devuelve HTTP 503.
 
 - **Contenedor Redis**:
   Verifica cada 10 segundos la respuesta `PONG` mediante `redis-cli ping`.
+- **Worker Celery**: su healthcheck consulta al worker con `celery inspect ping`. Web y worker comparten `erp_media` para que las tareas lean archivos de entrada y publiquen resultados descargables.
+- **Base de datos**: es externa a Compose; readiness valida conectividad desde Django. No se crea un servicio PostgreSQL local.
 
 ### Consulta de Logs en Vivo
 Para inspeccionar la salida en tiempo real desde la terminal del host:

@@ -3,20 +3,11 @@
 
 {% block content %}
 <section class="page-view active">
-  <div class="view-header">
-    <div class="view-title">
-      <h2><i data-lucide="award" style="color:var(--efintel-blue);"></i> Cartera de Especialistas — Talent Pool I+D+i</h2>
-      <p>Directorio maestro, clasificación por taxonomía (1-7), nivel TRL y rúbrica de evaluación 7D.</p>
-    </div>
-    <div>
-      <a href="{% url 'talent:candidate_create' %}" class="btn-primary" style="text-decoration:none;">
-        <i data-lucide="user-plus" style="width:16px;"></i> + Nuevo Especialista
-      </a>
-    </div>
-  </div>
+  {% url 'talent:candidate_create' as create_candidate_url %}
+  {% include 'partials/page_header.html' with header_id='candidates-title' heading='Cartera de Especialistas — Talent Pool I+D+i' description='Directorio maestro, clasificación por taxonomía, nivel TRL y rúbrica de evaluación 7D.' icon='award' action_url=create_candidate_url action_label='Nuevo especialista' action_icon='user-plus' %}
 
   <!-- KPI Cards -->
-  <div class="kpi-grid-3" style="margin-bottom: 1.5rem;">
+  <div class="kpi-grid-3 tu-f0b24eea" >
     <div class="kpi-card accent-blue">
       <div class="kpi-header"><span class="kpi-title">ESPECIALISTAS ACTIVOS</span><div class="kpi-icon"><i data-lucide="users"></i></div></div>
       <div class="kpi-value">{{ stats.approved|default:"0" }}</div>
@@ -35,33 +26,33 @@
   </div>
 
   <!-- Filters -->
-  <div class="data-card" style="margin-bottom: 1.5rem; padding: 1.5rem;">
-    <form method="get" class="filter-form" style="display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-end;">
-      <div class="form-group" style="flex:1; min-width:200px;">
-        <label class="form-label">Buscar</label>
-        <input type="text" name="q" class="form-control" value="{{ query|default:'' }}" placeholder="Nombre, RUT, especialidad...">
+  <div class="data-card tu-4ab3c3ea" >
+    <form method="get" class="filter-form tu-d856f771" >
+      <div class="form-group tu-d90bed4a" >
+        <label for="candidate-query" class="form-label">Buscar</label>
+        <input id="candidate-query" type="search" name="q" class="form-control" value="{{ query|default:'' }}" placeholder="Nombre, RUT, especialidad...">
       </div>
-      <div class="form-group" style="flex:1; min-width:200px;">
-        <label class="form-label">Categoría</label>
-        <select name="category" class="form-control">
+      <div class="form-group tu-d90bed4a" >
+        <label for="candidate-category" class="form-label">Categoría</label>
+        <select id="candidate-category" name="category" class="form-control">
           <option value="">Todas</option>
           {% for val, name in categories %}
             <option value="{{ val }}" {% if val == selected_category %}selected{% endif %}>{{ name }}</option>
           {% endfor %}
         </select>
       </div>
-      <div class="form-group" style="flex:1; min-width:200px;">
-        <label class="form-label">Seniority</label>
-        <select name="seniority" class="form-control">
+      <div class="form-group tu-d90bed4a" >
+        <label for="candidate-seniority" class="form-label">Seniority</label>
+        <select id="candidate-seniority" name="seniority" class="form-control">
           <option value="">Todos</option>
           {% for val, name in seniorities %}
             <option value="{{ val }}" {% if val == selected_seniority %}selected{% endif %}>{{ name }}</option>
           {% endfor %}
         </select>
       </div>
-      <div class="form-group" style="flex:1; min-width:200px;">
-        <label class="form-label">Estado</label>
-        <select name="status" class="form-control">
+      <div class="form-group tu-d90bed4a" >
+        <label for="candidate-status" class="form-label">Estado</label>
+        <select id="candidate-status" name="status" class="form-control">
           <option value="">Todos</option>
           {% for val, name in statuses %}
             <option value="{{ val }}" {% if val == selected_status %}selected{% endif %}>{{ name }}</option>
@@ -69,8 +60,8 @@
         </select>
       </div>
       <div class="form-group">
-        <button type="submit" class="btn-primary" style="height: 42px;">Filtrar</button>
-        <a href="{% url 'talent:candidate_list' %}" class="btn-secondary" style="height: 42px; line-height:26px;">Limpiar</a>
+        <button type="submit" class="btn-primary tu-5a943625" >Filtrar</button>
+        <a href="{% url 'talent:candidate_list' %}" class="btn-secondary tu-74012a0d" >Limpiar</a>
       </div>
     </form>
   </div>
@@ -94,10 +85,10 @@
         <tr>
           <td><strong>{{ c.rut }}</strong></td>
           <td>
-            <a href="{% url 'talent:candidate_detail' c.pk %}" style="text-decoration:none; color:var(--efintel-blue); font-weight:600;">
+            <a href="{% url 'talent:candidate_detail' c.pk %}" class="tu-9347c902">
               {{ c.full_name }}
             </a>
-            <div style="font-size:0.75rem; color:var(--text-secondary);">{{ c.specialty_title }}</div>
+            <div class="tu-c7ea1a4e">{{ c.specialty_title }}</div>
           </td>
           <td><span class="badge badge-blue">{{ c.get_category_code_display }}</span></td>
           <td>{{ c.get_seniority_display }}</td>
@@ -112,14 +103,14 @@
             {% endif %}
           </td>
           <td>
-            <a href="{% url 'talent:candidate_detail' c.pk %}" class="btn-primary" style="padding:0.25rem 0.5rem; font-size:0.75rem; text-decoration:none;">
+            <a href="{% url 'talent:candidate_detail' c.pk %}" class="btn-primary tu-7121ee89" >
               Ver Ficha
             </a>
           </td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="7" style="text-align:center; padding:2rem; color:var(--text-secondary);">
+          <td colspan="7" class="tu-2353e0b9">
             No hay especialistas registrados en el sistema. <a href="{% url 'talent:candidate_create' %}">Registrar primero</a>.
           </td>
         </tr>

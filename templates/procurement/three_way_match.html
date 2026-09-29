@@ -1,13 +1,3 @@
-{% extends 'base.html' %}
-{% block title %}Three Way Match - Vista en construcción{% endblock %}
-
-{% block content %}
-<section class="page-view active">
-    <div class="view-header" style="margin-bottom: 2rem;">
-        <h2 style="margin:0; color:var(--efintel-petroleum); font-size:1.5rem;">Three Way Match</h2>
-    </div>
-    <div class="data-card" style="padding: 2rem; text-align: center;">
-        <p>Vista en construcción</p>
-    </div>
-</section>
-{% endblock %}
+{% extends 'base.html' %}{% load humanize %}{% block content %}
+<div class="view-header"><div class="view-title"><h2>Conciliación de compras</h2><p>Orden de compra, recepción y factura.</p></div>{% if erp_finance %}<a class="btn-primary" href="{% url 'procurement:three_way_match_create' %}">Nueva conciliación</a>{% endif %}</div>
+<div class="data-card"><table><thead><tr><th>Orden</th><th>Proveedor</th><th>Factura</th><th>Total CLP</th><th>Resultado</th></tr></thead><tbody>{% for match in matches %}<tr><td><a href="{% url 'procurement:purchase_order_detail' match.purchase_order_id %}">{{ match.purchase_order.code }}</a></td><td>{{ match.purchase_order.vendor.name }}</td><td>{{ match.dte_invoice_number }}</td><td class="amount-cell">{{ match.dte_total_amount|intcomma }}</td><td>{{ match.get_match_status_display }}</td></tr>{% empty %}<tr><td colspan="5" class="empty-state">No hay conciliaciones registradas.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

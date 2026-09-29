@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section aria-labelledby="inbox-title">
+  <header class="page-header">
+    <div>
+      <h1 class="page-header__title" id="inbox-title"><i data-lucide="inbox" aria-hidden="true"></i>Bandeja de pendientes</h1>
+      <p class="page-header__description">Aprobaciones, revisiones y tareas que requieren tu intervención.</p>
+    </div>
+    <div class="page-actions">
+      {% if counts.unread %}
+      <form method="post" action="{% url 'work_notifications_read_all' %}">
+        {% csrf_token %}<button class="btn-secondary" type="submit">Marcar todas como leídas</button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="metric-grid" aria-label="Resumen de pendientes">
+    <div class="metric"><span class="metric__label">Pendientes</span><strong class="metric__value">{{ counts.total|default:0 }}</strong></div>
+    <div class="metric"><span class="metric__label">Sin leer</span><strong class="metric__value">{{ counts.unread|default:0 }}</strong></div>
+    <div class="metric"><span class="metric__label">Prioridad alta</span><strong class="metric__value">{{ counts.high|default:0 }}</strong></div>
+  </div>
+
+  <form method="get" class="filter-panel" aria-label="Filtrar pendientes">
+    <div class="filter-field">
+      <label for="inbox-module">Módulo</label>
+      <select class="form-control" id="inbox-module" name="module">
+        <option value="">Todos</option>
+        {% for value, label in modules %}<option value="{{ value }}" {% if selected_module == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="inbox-priority">Prioridad</label>
+      <select class="form-control" id="inbox-priority" name="priority">
+        <option value="">Todas</option>
+        {% for value, label in priorities %}<option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="inbox-status">Estado</label>
+      <select class="form-control" id="inbox-status" name="status">
+        <option value="">Activos</option>
+        <option value="UNREAD" {% if selected_status == 'UNREAD' %}selected{% endif %}>No leídos</option>
+        <option value="READ" {% if selected_status == 'READ' %}selected{% endif %}>Leídos</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button class="btn-primary" type="submit">Aplicar</button>
+      <a class="btn-secondary" href="{% url 'work_inbox' %}">Limpiar</a>
+    </div>
+  </form>
+
+  {% if notifications %}
+  <form id="bulk-notification-form" method="post" action="{% url 'work_notifications_bulk' %}" class="bulk-actions">
+    {% csrf_token %}
+    <label for="bulk-notification-action">Acción para los seleccionados</label>
+    <select id="bulk-notification-action" name="action" class="form-control" required>
+      <option value="">Seleccionar acción</option><option value="read">Marcar como leídos</option><option value="resolve">Resolver</option>
+    </select>
+    <button type="submit" class="btn-secondary">Aplicar</button>
+  </form>
+  {% endif %}
+
+  <div class="inbox-list" aria-live="polite">
+    {% for item in notifications %}
+    <article class="inbox-item" data-priority="{{ item.priority }}" data-status="{{ item.status }}">
+      <label class="bulk-selector" for="notification-{{ item.pk }}"><span class="sr-only">Seleccionar {{ item.title }}</span><input id="notification-{{ item.pk }}" form="bulk-notification-form" type="checkbox" name="notification_ids" value="{{ item.pk }}"></label>
+      <div class="inbox-item__icon" aria-hidden="true"><i data-lucide="{% if item.module == 'FINANCE' %}wallet{% elif item.module == 'PROCUREMENT' %}shopping-cart{% elif item.module == 'PAYROLL' %}briefcase{% elif item.module == 'TALENT' %}users{% else %}bell{% endif %}"></i></div>
+      <div>
+        <h2 class="inbox-item__title">{{ item.title }}</h2>
+        <p class="inbox-item__message">{{ item.message }}</p>
+        <div class="inbox-item__meta">
+          <span>{{ item.get_module_display }}</span><span>{{ item.get_priority_display }}</span>
+          <time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|timesince }} atrás</time>
+          {% if item.due_at %}<span>Vence {{ item.due_at|date:'d/m/Y' }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="actions">
+        <form method="post" action="{% url 'work_notification_read' item.pk %}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ item.target_url }}"><button class="btn-primary" type="submit">Abrir</button>
+        </form>
+        <form method="post" action="{% url 'work_notification_resolve' item.pk %}">
+          {% csrf_token %}<button class="btn-secondary" type="submit">Resolver</button>
+        </form>
+      </div>
+    </article>
+    {% empty %}
+    <div class="empty-state ui-card"><i data-lucide="check-circle" aria-hidden="true"></i><h3>No tienes pendientes activos</h3><p>Las nuevas aprobaciones, revisiones y alertas aparecerán aquí.</p></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -5,19 +5,19 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="package" style="color:var(--efintel-blue);"></i> Órdenes de Compra (OC)</h2>
+      <h2><i data-lucide="package" class="tu-611edbc9"></i> Órdenes de Compra (OC)</h2>
       <p>Emisión, envío a proveedores, recepciones conformes y conciliación 3-Way Match.</p>
     </div>
     <div>
-      <a href="{% url 'procurement:purchase_order_create' %}" class="btn-primary" style="text-decoration:none;">
-        <i data-lucide="plus-circle" style="width:16px;"></i> + Generar OC
+      <a href="{% url 'procurement:purchase_order_create' %}" class="btn-primary tu-4edeb9e7" >
+        <i data-lucide="plus-circle" class="tu-3a0ec1f5"></i> + Generar OC
       </a>
     </div>
   </div>
 
-  <div class="filter-bar" style="margin-bottom: 1.5rem;">
-    <form method="get" class="d-flex" style="gap: 1rem; align-items: flex-end;">
-      <div class="form-group" style="flex: 1;">
+  <div class="filter-bar tu-f0b24eea" >
+    <form method="get" class="d-flex tu-78022825" >
+      <div class="form-group tu-ee3d55bf" >
         <label for="status">Estado</label>
         <select name="status" id="status" class="form-control">
           <option value="">Todos los Estados</option>
@@ -31,7 +31,7 @@
         </select>
       </div>
       <div class="form-group">
-        <button type="submit" class="btn-primary" style="height: 38px;">Filtrar</button>
+        <button type="submit" class="btn-primary tu-9f2af779" >Filtrar</button>
       </div>
     </form>
   </div>
@@ -58,7 +58,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="5" style="text-align:center; padding:2rem; color:var(--text-secondary);">
+          <td colspan="5" class="tu-2353e0b9">
             No hay órdenes de compra registradas.
           </td>
         </tr>

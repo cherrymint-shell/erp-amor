@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 
 {% block content %}
-    <div class="form-container" style="max-width: 800px; margin: 0 auto;">
-        <div class="data-card" style="padding: 2.5rem; background: white; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-            <h2 style="color: var(--efintel-petroleum); margin-bottom: 2rem; border-bottom: 2px solid var(--efintel-light); padding-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+    <div class="form-container tu-6b0c1363" >
+        <div class="data-card tu-5308c3cc" >
+            <h2 class="tu-16ae979d">
                 <i data-lucide="{% if edit_mode %}edit-3{% else %}plus-circle{% endif %}"></i> 
                 {% if edit_mode %}Editar Colaborador (Responsable): {{ target_user.username }}{% else %}Nuevo Colaborador (Responsable){% endif %}
             </h2>
@@ -11,90 +11,69 @@
             <form method="post">
                 {% csrf_token %}
                 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="tu-f061012c">
                     <div class="form-group">
-                        <label for="{{ form.username.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Nombre de Usuario</label>
+                        <label for="{{ form.username.id_for_label }}" class="tu-0069ca42">Nombre de Usuario</label>
                         {{ form.username }}
                         {% if form.username.errors %}
-                            <div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.username.errors }}</div>
+                            <div class="tu-2604139c">{{ form.username.errors }}</div>
                         {% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.email.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Correo Electrónico</label>
+                        <label for="{{ form.email.id_for_label }}" class="tu-0069ca42">Correo Electrónico</label>
                         {{ form.email }}
                         {% if form.email.errors %}
-                            <div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.email.errors }}</div>
+                            <div class="tu-2604139c">{{ form.email.errors }}</div>
                         {% endif %}
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <div class="tu-f061012c">
                     <div class="form-group">
-                        <label for="{{ form.password.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">
+                        <label for="{{ form.password.id_for_label }}" class="tu-0069ca42">
                             Contraseña 
                             {% if edit_mode %}
-                                <span style="font-size: 0.75rem; color: var(--efintel-gray); font-weight: 400;">(Opcional)</span>
+                                <span class="tu-f74ac8e5">(Opcional)</span>
                             {% endif %}
                         </label>
                         {{ form.password }}
                         {% if form.password.errors %}
-                            <div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.password.errors }}</div>
+                            <div class="tu-2604139c">{{ form.password.errors }}</div>
                         {% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.role.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Rol / Grupo del Sistema</label>
+                        <label for="{{ form.role.id_for_label }}" class="tu-0069ca42">Rol / Grupo del Sistema</label>
                         {{ form.role }}
                         {% if form.role.errors %}
-                            <div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.role.errors }}</div>
+                            <div class="tu-2604139c">{{ form.role.errors }}</div>
                         {% endif %}
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 2rem;">
-                    <label for="{{ form.description.id_for_label }}" style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Descripción / Bio del Responsable</label>
+                <div class="form-group tu-008a31c6" >
+                    <label for="{{ form.description.id_for_label }}" class="tu-0069ca42">Descripción / Bio del Responsable</label>
                     {{ form.description }}
                     {% if form.description.errors %}
-                        <div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.description.errors }}</div>
+                        <div class="tu-2604139c">{{ form.description.errors }}</div>
                     {% endif %}
                 </div>
 
-                <div class="form-group" style="margin-bottom: 2rem;">
-                    <label style="font-weight: 600; font-size: 0.85rem; color: var(--efintel-dark);">Especialidades Técnicas (Categorías Asociadas)</label>
-                    <p style="font-size: 0.75rem; color: var(--efintel-gray); margin-bottom: 0.75rem;">Selecciona las áreas de especialidad de este colaborador en la cartera técnica.</p>
-                    <div class="specialties-container" style="max-height: 220px; overflow-y: auto; padding: 1rem; border: 1px solid var(--efintel-border); border-radius: 4px; background: #f8fafc;">
-                        <style>
-                            .specialties-container ul {
-                                list-style: none;
-                                padding: 0;
-                                margin: 0;
-                                display: grid;
-                                grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-                                gap: 0.75rem;
-                            }
-                            .specialties-container li {
-                                display: flex;
-                                align-items: flex-start;
-                                gap: 0.4rem;
-                                font-size: 0.8rem;
-                                color: var(--efintel-dark);
-                            }
-                            .specialties-container input[type="checkbox"] {
-                                margin-top: 0.2rem;
-                                cursor: pointer;
-                            }
-                        </style>
+                <div class="form-group tu-008a31c6" >
+                    <label class="tu-0069ca42">Especialidades Técnicas (Categorías Asociadas)</label>
+                    <p class="tu-dc67721e">Selecciona las áreas de especialidad de este colaborador en la cartera técnica.</p>
+                    <div class="specialties-container tu-6a1cb3de" >
                         {{ form.specialties }}
                     </div>
                     {% if form.specialties.errors %}
-                        <div style="color: var(--efintel-danger); font-size: 0.75rem; margin-top: 4px;">{{ form.specialties.errors }}</div>
+                        <div class="tu-2604139c">{{ form.specialties.errors }}</div>
                     {% endif %}
                 </div>
 
-                <div style="display: flex; gap: 1rem; padding-top: 1.5rem; border-top: 1px solid var(--efintel-light);">
-                    <button type="submit" class="btn-primary" style="padding: 0.6rem 2rem; font-size: 0.9rem;">Guardar Responsable</button>
-                    <a href="{% url 'gestion_panel' %}" class="btn-secondary" style="padding: 0.6rem 2rem; font-size: 0.9rem; text-decoration: none;">Cancelar</a>
+                <div class="tu-ac227cda">
+                    <button type="submit" class="btn-primary tu-104b952e" >Guardar Responsable</button>
+                    <a href="{% url 'gestion_panel' %}" class="btn-secondary tu-91362776" >Cancelar</a>
                 </div>
             </form>
         </div>

@@ -8,10 +8,10 @@ class Command(BaseCommand):
     help = 'Sets up initial roles and users'
 
     def add_arguments(self, parser):
-        parser.add_argument('--admin-pass', type=str, default='admin', help='Password for admin user')
-        parser.add_argument('--finanzas-pass', type=str, default='finanzas123', help='Password for finanzas user')
-        parser.add_argument('--miguel-pass', type=str, default='miguel123', help='Password for miguel user')
-        parser.add_argument('--ginevra-pass', type=str, default='ginevra123', help='Password for ginevra user')
+        parser.add_argument('--admin-pass', type=str, default=None, help='Password for admin user')
+        parser.add_argument('--finanzas-pass', type=str, default=None, help='Password for finanzas user')
+        parser.add_argument('--miguel-pass', type=str, default=None, help='Password for miguel user')
+        parser.add_argument('--ginevra-pass', type=str, default=None, help='Password for ginevra user')
 
     def handle(self, *args, **options):
         # Roles: Administrador, Administrador Finanzas, Director de Proyecto
@@ -29,9 +29,15 @@ class Command(BaseCommand):
 
         for username, password, group, is_staff in users_to_create:
             user, created = User.objects.get_or_create(username=username)
+            if not created:
+                self.stdout.write(f"Usuario existente conservado: {username}")
+                continue
             user.is_staff = is_staff
             user.is_superuser = is_staff
-            user.set_password(password)
+            if password:
+                user.set_password(password)
+            else:
+                user.set_unusable_password()
             user.save()
             
             user.groups.clear()

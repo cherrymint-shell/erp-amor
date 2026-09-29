@@ -4,23 +4,23 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="clipboard-check" style="color:var(--efintel-blue);"></i> Evaluación 7D de Especialista I+D+i</h2>
+      <h2><i data-lucide="clipboard-check" class="tu-611edbc9"></i> Evaluación 7D de Especialista I+D+i</h2>
       <p>Rúbrica holística en 7 dimensiones ponderadas (Caso práctico 25%, Portafolio 15%, Competencias 15%, etc.).</p>
     </div>
     <div>
-      <a href="{% url 'talent:candidate_list' %}" class="btn-primary" style="background:var(--efintel-gray); text-decoration:none;">
-        <i data-lucide="arrow-left" style="width:16px;"></i> Volver
+      <a href="{% url 'talent:candidate_list' %}" class="btn-primary tu-a26010c7" >
+        <i data-lucide="arrow-left" class="tu-3a0ec1f5"></i> Volver
       </a>
     </div>
   </div>
 
-  <div class="data-card" style="max-width:850px; margin:0 auto; padding:2rem;">
+  <div class="data-card tu-ce4671c2" >
     <form method="post" class="modern-form">
       {% csrf_token %}
       {% include "partials/_form_grid.html" %}
-      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
-        <a href="{% url 'talent:candidate_list' %}" class="btn-secondary" style="text-decoration:none;">Cancelar</a>
-        <button type="submit" class="btn-primary"><i data-lucide="check-square" style="width:16px;"></i> Procesar Evaluación 7D</button>
+      <div class="tu-f7035170">
+        <a href="{% url 'talent:candidate_list' %}" class="btn-secondary tu-4edeb9e7" >Cancelar</a>
+        <button type="submit" class="btn-primary"><i data-lucide="check-square" class="tu-3a0ec1f5"></i> Procesar Evaluación 7D</button>
       </div>
     </form>
   </div>

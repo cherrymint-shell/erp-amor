@@ -1,9 +1,12 @@
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import redirect, get_object_or_404
+from expenses.ui import render
 from django.contrib.auth.decorators import login_required
+from expenses.decorators import role_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, Q
 from django.db import connection, transaction, OperationalError, InterfaceError
 from decimal import Decimal
 from datetime import date, datetime
@@ -14,6 +17,7 @@ import logging
 from .models import EmployeeProfile, SalarySlip, PayrollCentralizationEntry, SalarySlipStatusEnum
 from .forms import EmployeeProfileForm, SalarySlipGenerateForm
 from .services.engine import PayrollEngine, BankExportService, PreviredExportService, LREExportService
+from expenses.services.audit import audit_timeline, record_state_transition
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +35,8 @@ def retry_on_db_operational_error(max_retries=2, backoff=0.2):
                 try:
                     return view_func(request, *args, **kwargs)
                 except (OperationalError, InterfaceError) as exc:
+                    if request.method not in ('GET', 'HEAD'):
+                        raise
                     last_exc = exc
                     logger.warning(
                         f"Database operational error in {view_func.__name__} (attempt {attempt + 1}/{max_retries + 1}): {exc}. "
@@ -49,6 +55,7 @@ def retry_on_db_operational_error(max_retries=2, backoff=0.2):
 
 @retry_on_db_operational_error()
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def employee_list(request):
     employees = list(EmployeeProfile.objects.all().order_by('last_name', 'first_name'))
     active_employees = [e for e in employees if e.is_active]
@@ -63,6 +70,7 @@ def employee_list(request):
 
 @retry_on_db_operational_error()
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def employee_create(request):
     if request.method == 'POST':
         form = EmployeeProfileForm(request.POST)
@@ -76,6 +84,7 @@ def employee_create(request):
 
 @retry_on_db_operational_error()
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def employee_edit(request, pk):
     emp = get_object_or_404(EmployeeProfile, pk=pk)
     if request.method == 'POST':
@@ -90,6 +99,7 @@ def employee_edit(request, pk):
 
 @retry_on_db_operational_error()
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def slip_list(request):
     month = request.GET.get('month')
     year = request.GET.get('year', 2026)
@@ -117,7 +127,15 @@ def slip_list(request):
 
 @retry_on_db_operational_error()
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def slip_generate(request):
+    roster = EmployeeProfile.objects.filter(is_active=True).order_by('last_name', 'first_name')
+    roster_summary = {
+        'active_count': roster.count(),
+        'incomplete_count': roster.filter(
+            Q(bank_name='') | Q(account_number='') | Q(email='')
+        ).count(),
+    }
     if request.method == 'POST':
         form = SalarySlipGenerateForm(request.POST)
         if form.is_valid():
@@ -128,11 +146,52 @@ def slip_generate(request):
             rd_bonus = form.cleaned_data.get('rd_bonus') or Decimal('0')
             other_deductions = form.cleaned_data.get('other_deductions') or Decimal('0')
 
-            employees_to_calc = [specific_employee] if specific_employee else list(EmployeeProfile.objects.filter(is_active=True))
+            employees_to_calc = [specific_employee] if specific_employee else list(roster)
+
+            if request.POST.get('action') == 'preview':
+                calculations = []
+                for emp in employees_to_calc:
+                    calc = PayrollEngine.compute_salary_slip(
+                        employee=emp, month=month, year=year, days_worked=30,
+                        overtime_hours=overtime_hours if specific_employee else Decimal('0'),
+                        rd_bonus=rd_bonus if specific_employee else Decimal('0'),
+                        other_deductions=other_deductions if specific_employee else Decimal('0'),
+                    )
+                    calculations.append((emp, calc))
+                existing = SalarySlip.objects.filter(month=month, year=year)
+                previous_month, previous_year = (12, year - 1) if month == 1 else (month - 1, year)
+                previous = SalarySlip.objects.filter(month=previous_month, year=previous_year).aggregate(
+                    net=Sum('net_salary'),
+                )
+                gross = sum((calc['total_gross_income'] for _emp, calc in calculations), Decimal('0'))
+                deductions = sum((calc['total_deductions'] for _emp, calc in calculations), Decimal('0'))
+                net = sum((calc['net_salary'] for _emp, calc in calculations), Decimal('0'))
+                preview = {
+                    'month': month, 'year': year, 'employee_count': len(calculations),
+                    'incomplete_count': sum(
+                        1 for emp, _calc in calculations
+                        if not emp.bank_name or not emp.account_number or not emp.email
+                    ),
+                    'existing_count': existing.count(),
+                    'locked_count': existing.exclude(
+                        status__in=(SalarySlipStatusEnum.BORRADOR, SalarySlipStatusEnum.EMITIDA)
+                    ).count(),
+                    'gross': gross, 'deductions': deductions, 'net': net,
+                    'previous_net': previous['net'] or Decimal('0'),
+                    'net_difference': net - (previous['net'] or Decimal('0')),
+                }
+                return render(request, 'payroll/slip_generate.html', {
+                    'form': form, 'preview': preview, 'roster_summary': roster_summary,
+                })
             
             created_count = 0
             with transaction.atomic():
+                # Lock the roster in a stable order to serialize generation/centralization.
+                list(EmployeeProfile.objects.select_for_update().order_by('pk'))
                 for emp in employees_to_calc:
+                    existing = SalarySlip.objects.select_for_update().filter(employee=emp, month=month, year=year).first()
+                    if existing and existing.status not in (SalarySlipStatusEnum.BORRADOR, SalarySlipStatusEnum.EMITIDA):
+                        continue
                     # Calculate
                     calc = PayrollEngine.compute_salary_slip(
                         employee=emp,
@@ -218,36 +277,55 @@ def slip_generate(request):
             return redirect('payroll:slip_list')
     else:
         form = SalarySlipGenerateForm()
-    return render(request, 'payroll/slip_generate.html', {'form': form})
+    return render(request, 'payroll/slip_generate.html', {'form': form, 'roster_summary': roster_summary})
 
 @retry_on_db_operational_error()
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def slip_detail(request, pk):
     slip = get_object_or_404(SalarySlip.objects.select_related('employee'), pk=pk)
-    return render(request, 'payroll/slip_detail.html', {'slip': slip})
+    return render(request, 'payroll/slip_detail.html', {'slip': slip, 'timeline': audit_timeline('SalarySlip', slip.slip_uuid)})
 
 @retry_on_db_operational_error()
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
+@require_POST
+@transaction.atomic
 def slip_sign(request, pk):
-    slip = get_object_or_404(SalarySlip.objects.select_related('employee'), pk=pk)
+    slip = get_object_or_404(SalarySlip.objects.select_for_update(), pk=pk)
+    if slip.status != SalarySlipStatusEnum.EMITIDA:
+        messages.warning(request, 'La liquidación ya está firmada o no está emitida.')
+        return redirect('payroll:slip_detail', pk=pk)
     if request.method == 'POST':
+        old_status = slip.status
         now = timezone.now()
         sig_hash = PayrollEngine.generate_signature_hash(slip.id, slip.employee.rut, slip.net_salary, now)
         slip.digital_signature_hash = sig_hash
         slip.signed_at = now
+        slip.signed_by = request.user
         slip.status = SalarySlipStatusEnum.FIRMADA
         slip.save()
+        record_state_transition(
+            request.user,
+            'SalarySlip',
+            slip.slip_uuid,
+            'SIGN_PAYSLIP',
+            old_status,
+            slip.status,
+        )
         messages.success(request, f"Liquidación firmada digitalmente con éxito. Hash: {sig_hash[:16]}...")
     return redirect('payroll:slip_detail', pk=pk)
 
 @retry_on_db_operational_error()
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def centralization_view(request):
     entries = PayrollCentralizationEntry.objects.all().order_by('-year', '-month')
     return render(request, 'payroll/centralization.html', {'entries': entries})
 
 # Export Views
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def export_previred(request):
     month = request.GET.get('month', date.today().month)
     year = request.GET.get('year', date.today().year)
@@ -263,6 +341,7 @@ def export_previred(request):
     return response
 
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def export_lre(request):
     month = request.GET.get('month', date.today().month)
     year = request.GET.get('year', date.today().year)
@@ -278,6 +357,7 @@ def export_lre(request):
     return response
 
 @login_required
+@role_required('Administrador', 'Administrador Finanzas')
 def export_bank_txt(request):
     month = request.GET.get('month', date.today().month)
     year = request.GET.get('year', date.today().year)
