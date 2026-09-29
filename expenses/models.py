@@ -7,6 +7,13 @@ from datetime import date
 import uuid
 import os
 import re
+from django.conf import settings
+
+# Lazy storage selector: use local FS for Excel files (Supabase only accepts images)
+def _local_import_storage():
+    from config.storage_backends import LocalImportStorage
+    return LocalImportStorage()
+
 
 # Enums
 class CurrencyEnum(models.TextChoices):
@@ -363,7 +370,7 @@ class ExpenseImportJob(models.Model):
         FAILED = 'FAILED', 'Fallida'
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='expense_import_jobs')
-    source_file = models.FileField(upload_to='expense_imports/%Y/%m/')
+    source_file = models.FileField(upload_to='expense_imports/%Y/%m/', storage=_local_import_storage)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
     row_count = models.PositiveIntegerField(default=0)
     valid_rows = models.PositiveIntegerField(default=0)
@@ -389,7 +396,7 @@ class ExpenseExportJob(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='expense_export_jobs')
     filters = models.JSONField(default=dict, blank=True)
-    result_file = models.FileField(upload_to='expense_exports/%Y/%m/', blank=True)
+    result_file = models.FileField(upload_to='expense_exports/%Y/%m/', blank=True, storage=_local_import_storage)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
     error = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

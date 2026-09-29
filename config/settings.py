@@ -93,6 +93,7 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
+                'expenses.ui.navigation',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -108,7 +109,8 @@ CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
         "CONFIG": {
-            "hosts": [env('REDIS_URL', default='redis://localhost:6379/0')],
+            "hosts": [{"address": env('REDIS_URL', default='redis://localhost:6379/0'),
+                       "socket_timeout": None, "socket_connect_timeout": 5}],
         },
     }
 }
@@ -222,11 +224,18 @@ if env.bool('USE_S3', default=False):
     AWS_S3_REGION_NAME = env('AWS_S3_REGION_NAME', default=None)
     AWS_DEFAULT_ACL = None
     AWS_S3_FILE_OVERWRITE = False
+    # Supabase S3 requires path-style addressing and explicit content-type
+    AWS_S3_ADDRESSING_STYLE = 'path'
+    AWS_S3_OBJECT_PARAMETERS = {
+        'ContentType': 'application/octet-stream',
+    }
+    # Supabase does not support S3 checksum headers
+    AWS_S3_CHECKSUM_ALGORITHM = None
     MEDIA_URL = f'{AWS_S3_ENDPOINT_URL}/{AWS_STORAGE_BUCKET_NAME}/' if AWS_S3_ENDPOINT_URL else f'https://{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com/'
     MEDIA_ROOT = BASE_DIR / 'media'
     STORAGES = {
         "default": {
-            "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+            "BACKEND": "config.storage_backends.SupabaseS3Storage",
         },
         "staticfiles": {
             "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage" if DEBUG else "whitenoise.storage.CompressedManifestStaticFilesStorage",
