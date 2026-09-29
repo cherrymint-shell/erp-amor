@@ -6,61 +6,142 @@
 <section class="page-view active">
   <div class="view-header">
     <div class="view-title">
-      <h2><i data-lucide="pie-chart" style="color:var(--efintel-blue);"></i> EFINTEL ERP — Centro de Control Financiero</h2>
-      <p>Supervisión consolidada de presupuestos, costos acumulados y flujo multimoneda ($ CLP / $ USD)</p>
+      <h2><i data-lucide="layout-dashboard" style="color:var(--efintel-blue);"></i> EFINTEL ERP — Centro de Control Financiero</h2>
+      <p>Supervisión consolidada con análisis interactivo — Power BI style</p>
     </div>
     <div style="display:flex; gap:0.5rem; align-items:center;">
-      <span class="badge badge-blue"><i data-lucide="coins" style="width:12px;"></i> Multimoneda Integrado</span>
+      <span class="badge badge-blue"><i data-lucide="activity" style="width:12px;"></i> Plotly Interactive</span>
       <span class="badge badge-emerald"><i data-lucide="shield-check" style="width:12px;"></i> Flujo 3 Pasos PMBOK</span>
     </div>
   </div>
 
-  <div class="kpi-grid-2" style="display:grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+  <!-- SLICER BAR -->
+  <div id="slicer-bar" style="background:var(--efintel-light,#f1f5f9); border:1px solid #e2e8f0; border-radius:10px; padding:1rem 1.25rem; margin-bottom:1.5rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end;">
+    <div style="display:flex; flex-direction:column; gap:0.25rem;">
+      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Desde</label>
+      <input type="date" id="slicer-start" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit;">
+    </div>
+    <div style="display:flex; flex-direction:column; gap:0.25rem;">
+      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Hasta</label>
+      <input type="date" id="slicer-end" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit;">
+    </div>
+    <div style="display:flex; flex-direction:column; gap:0.25rem;">
+      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Proyecto</label>
+      <select id="slicer-project" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit; min-width:180px;">
+        <option value="">Todos los proyectos</option>
+        {% for p in projects %}<option value="{{ p.id }}">{{ p.code }} – {{ p.name|truncatechars:30 }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:0.25rem;">
+      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Categoría</label>
+      <select id="slicer-category" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit; min-width:160px;">
+        <option value="">Todas las categorías</option>
+        {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:0.25rem;">
+      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Moneda</label>
+      <select id="slicer-currency" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit;">
+        <option value="">Todas</option>
+        <option value="CLP">CLP</option>
+        <option value="USD">USD</option>
+      </select>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:0.25rem;">
+      <label style="font-size:0.7rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Estado</label>
+      <select id="slicer-status" style="border:1px solid #cbd5e1; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.85rem; font-family:inherit; min-width:160px;">
+        <option value="">Todos los estados</option>
+        <option value="EN_REVISION_DOCUMENTAL">En Revisión</option>
+        <option value="SOLICITADO_FINANZAS">Solicitado Finanzas</option>
+        <option value="LIBERADO_PAGADO">Pagado</option>
+        <option value="OBSERVADO_RECHAZADO">Rechazado</option>
+      </select>
+    </div>
+    <div style="margin-left:auto; display:flex; gap:0.5rem;">
+      <button id="btn-apply-filter" class="btn-primary" type="button" style="display:flex;align-items:center;gap:0.4rem;">
+        <i data-lucide="filter" style="width:14px;"></i> Aplicar
+      </button>
+      <button id="btn-clear-filter" class="btn-secondary" type="button" style="display:flex;align-items:center;gap:0.4rem;">
+        <i data-lucide="x" style="width:14px;"></i> Limpiar
+      </button>
+    </div>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:1.25rem; margin-bottom:1.5rem;">
     <div class="kpi-card accent-blue">
-      <div class="kpi-header">
-        <span class="kpi-title">EJECUCIÓN HISTÓRICA ACUMULADA</span>
-        <div class="kpi-icon"><i data-lucide="credit-card"></i></div>
-      </div>
-      <div class="kpi-value" id="kpi-spend">${{ total_all|floatformat:"0"|intcomma }} CLP</div>
-      <div class="kpi-subtext">
-        <span>Mes actual: ${{ total_month|floatformat:"0"|intcomma }} CLP</span>
-      </div>
+      <div class="kpi-header"><span class="kpi-title">GASTO TOTAL FILTRADO</span><div class="kpi-icon"><i data-lucide="credit-card"></i></div></div>
+      <div class="kpi-value" id="kpi-total-clp">— CLP</div>
+      <div class="kpi-subtext">Monto neto acumulado</div>
     </div>
-
     <div class="kpi-card accent-success">
-      <div class="kpi-header">
-        <span class="kpi-title">PROYECTOS Y CENTROS ACTIVOS</span>
-        <div class="kpi-icon"><i data-lucide="trending-up"></i></div>
-      </div>
-      <div class="kpi-value" id="kpi-evm">{{ project_count_active }} <span style="font-size:1rem; font-weight:500; color:var(--efintel-gray);">/ {{ project_count_total }} Totales</span></div>
-      <div class="kpi-subtext">
-        <span class="status-dot green"></span> 
-        <span style="font-weight:600; color:var(--efintel-dark);">
-          {{ project_count_active }} Activos · {{ project_count_paused }} Pausados · {{ project_count_completed }} Terminados
-        </span>
-      </div>
+      <div class="kpi-header"><span class="kpi-title">GASTO TOTAL (USD)</span><div class="kpi-icon"><i data-lucide="dollar-sign"></i></div></div>
+      <div class="kpi-value" id="kpi-total-usd">— USD</div>
+      <div class="kpi-subtext">Equivalente multimoneda</div>
+    </div>
+    <div class="kpi-card accent-blue">
+      <div class="kpi-header"><span class="kpi-title">Nº TRANSACCIONES</span><div class="kpi-icon"><i data-lucide="receipt"></i></div></div>
+      <div class="kpi-value" id="kpi-count">—</div>
+      <div class="kpi-subtext">Proyectos activos: {{ project_count_active }} / {{ project_count_total }}</div>
     </div>
   </div>
 
-  <!-- Gráficos de Inteligencia de Negocios (BI) -->
-  <div class="charts-grid" style="display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem; margin-bottom: 2rem;">
-    <!-- Gráfico 1: Categorías -->
-    <div class="data-card" style="padding: 1.5rem;">
-      <h3 style="color: var(--efintel-petroleum); font-size: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--efintel-light); padding-bottom: 0.5rem;">Distribución por Categoría</h3>
-      <div style="position: relative; height: 250px;">
-        <canvas id="categoryChart"></canvas>
-      </div>
+  <!-- LOADING / ERROR -->
+  <div id="dashboard-loading" style="display:none; text-align:center; padding:2rem; color:#64748b;">
+    <i data-lucide="loader-2" style="width:24px; animation:spin 1s linear infinite;"></i>
+    <p style="margin-top:0.5rem; font-size:0.9rem;">Cargando datos…</p>
+  </div>
+  <div id="dashboard-error" style="display:none;" class="alert alert-error">Error al cargar los datos del dashboard.</div>
+
+  <!-- CHARTS ROW 1 -->
+  <div style="display:grid; grid-template-columns:1fr 2fr; gap:1.25rem; margin-bottom:1.25rem;">
+    <div class="data-card" style="padding:1.25rem;">
+      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+        <i data-lucide="pie-chart" style="width:14px;"></i> Distribución por Categoría
+      </h3>
+      <div id="chart-category" style="height:260px;"></div>
     </div>
-    
-    <!-- Gráfico 2: Proyectos -->
-    <div class="data-card" style="padding: 1.5rem;">
-      <h3 style="color: var(--efintel-petroleum); font-size: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--efintel-light); padding-bottom: 0.5rem;">Ejecución por Proyectos / Centros</h3>
-      <div style="position: relative; height: 250px;">
-        <canvas id="projectChart"></canvas>
-      </div>
+    <div class="data-card" style="padding:1.25rem;">
+      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+        <i data-lucide="bar-chart-2" style="width:14px;"></i> Top Proyectos / Centros por Gasto (CLP)
+      </h3>
+      <div id="chart-project" style="height:260px;"></div>
     </div>
   </div>
 
+  <!-- CHARTS ROW 2 -->
+  <div style="display:grid; grid-template-columns:2fr 1fr; gap:1.25rem; margin-bottom:1.25rem;">
+    <div class="data-card" style="padding:1.25rem;">
+      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+        <i data-lucide="trending-up" style="width:14px;"></i> Evolución Mensual de Gastos (CLP)
+      </h3>
+      <div id="chart-monthly" style="height:240px;"></div>
+    </div>
+    <div class="data-card" style="padding:1.25rem;">
+      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+        <i data-lucide="circle-dot" style="width:14px;"></i> Estado de Aprobación
+      </h3>
+      <div id="chart-approval" style="height:240px;"></div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 3 -->
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-bottom:1.5rem;">
+    <div class="data-card" style="padding:1.25rem;">
+      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+        <i data-lucide="coins" style="width:14px;"></i> Distribución por Moneda
+      </h3>
+      <div id="chart-currency" style="height:220px;"></div>
+    </div>
+    <div class="data-card" style="padding:1.25rem;">
+      <h3 style="color:var(--efintel-petroleum); font-size:0.9rem; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+        <i data-lucide="store" style="width:14px;"></i> Top 10 Proveedores
+      </h3>
+      <div id="chart-vendor" style="height:220px;"></div>
+    </div>
+  </div>
+
+  <!-- RECENT EXPENSES TABLE -->
   <div class="data-card">
     <div class="data-card-header">
       <div style="font-weight:700; font-size:0.95rem; color:var(--efintel-dark);">Últimas Erogaciones Registradas (Flujo ERP)</div>
@@ -69,18 +150,14 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>Fecha</th>
-            <th>Centro / Proyecto</th>
-            <th>Detalle Imputación</th>
-            <th>Monto Neto ($ CLP / USD)</th>
-            <th>Flujo Aprobación & Pago</th>
-            <th>Acciones / Gestión</th>
+            <th>Fecha</th><th>Centro / Proyecto</th><th>Detalle Imputación</th>
+            <th>Monto Neto ($ CLP / USD)</th><th>Flujo Aprobación &amp; Pago</th><th>Acciones / Gestión</th>
           </tr>
         </thead>
         <tbody>
           {% for expense in recent_expenses %}
           <tr>
-            <td style="font-size:0.75rem; font-weight: 600;">{{ expense.date|date:"d/m/Y" }}</td>
+            <td style="font-size:0.75rem; font-weight:600;">{{ expense.date|date:"d/m/Y" }}</td>
             <td>
               <span class="project-tag" {% if expense.project.type == 'GASTO_OPERACIONAL_OVERHEAD' %}style="background:#e2e8f0; color:#475569;"{% endif %}>
                 {{ expense.project.code }}
@@ -90,15 +167,12 @@
                 {{ expense.description|truncatechars:50 }}<br>
                 <span style="font-size:0.65rem; color:var(--efintel-gray);">{{ expense.responsible_person.username|default:expense.user.username }}</span>
                 {% if expense.documents.all %}
-                <div style="margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.2rem;">
+                <div style="margin-top:0.25rem; display:flex; flex-direction:column; gap:0.2rem;">
                     {% for doc in expense.documents.all %}
                     <div style="display:inline-flex; align-items:center; gap:0.3rem;">
-                        <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;" title="{{ doc.title|default:doc.file.name }}">
+                        <a href="{{ doc.file.url }}" target="_blank" style="font-size:0.65rem; color:var(--efintel-blue); text-decoration:none;">
                             <i data-lucide="paperclip" style="width:10px;"></i> {{ doc.title|default:doc.file.name|truncatechars:20 }}
                         </a>
-                        <button type="button" onclick="previewDocument('{{ doc.file.url }}', '{{ doc.title|escapejs }}', {% if doc.is_pdf %}true{% else %}false{% endif %})" style="background:none; border:none; color:#0284c7; cursor:pointer; padding:0; font-size:0.65rem;" title="Vista Previa Modal">
-                            <i data-lucide="eye" style="width:12px;"></i>
-                        </button>
                     </div>
                     {% endfor %}
                 </div>
@@ -106,7 +180,7 @@
             </td>
             <td class="amount-cell">
               <div>${{ expense.amount_clp|floatformat:"0"|intcomma }} CLP</div>
-              <div style="font-size:0.68rem; color:var(--efintel-gray); font-family:var(--font-mono);">${{ expense.amount_usd|floatformat:"2"|intcomma }} USD</div>
+              <div style="font-size:0.68rem; color:var(--efintel-gray);">${{ expense.amount_usd|floatformat:"2"|intcomma }} USD</div>
             </td>
             <td>
                 {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
@@ -121,24 +195,19 @@
             </td>
             <td>
               <div style="display:flex; gap:0.3rem;">
-                <!-- Flujo de 3 pasos (Aprobaciones) -->
                 {% if expense.approval_status == 'EN_REVISION_DOCUMENTAL' %}
-                    <a href="{% url 'approve_expense' expense.id 'solicitar' %}" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background: var(--efintel-blue);" title="Elevar a Finanzas"><i data-lucide="arrow-right"></i></a>
+                    <form method="post" action="{% url 'approve_expense' expense.id 'solicitar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background:var(--efintel-blue);" title="Elevar a Finanzas"><i data-lucide="arrow-right"></i></button></form>
                 {% endif %}
-                
-                {% if expense.approval_status == 'SOLICITADO_FINANZAS' and 'Administrador Finanzas' in request.user.groups.all.0.name or request.user.is_superuser %}
-                    <a href="{% url 'approve_expense' expense.id 'pagar' %}" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background: var(--efintel-success);" title="Liberar Pago"><i data-lucide="check"></i></a>
-                    <a href="{% url 'approve_expense' expense.id 'rechazar' %}" class="btn-danger" style="padding:0.3rem; font-size:0.65rem;" title="Rechazar"><i data-lucide="x"></i></a>
+                {% if expense.approval_status == 'SOLICITADO_FINANZAS' and erp_finance or request.user.is_superuser %}
+                    <form method="post" action="{% url 'approve_expense' expense.id 'pagar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-primary" style="padding:0.3rem; font-size:0.65rem; background:var(--efintel-success);" title="Liberar Pago"><i data-lucide="check"></i></button></form>
+                    <form method="post" action="{% url 'approve_expense' expense.id 'rechazar' %}" class="inline-action">{% csrf_token %}<button type="submit" class="btn-danger" style="padding:0.3rem; font-size:0.65rem;" title="Rechazar"><i data-lucide="x"></i></button></form>
                 {% endif %}
-
                 <a href="{% url 'expense_edit' expense.id %}" class="btn-secondary" style="padding:0.3rem; font-size:0.65rem; background:var(--efintel-blue); color:white;" title="Editar"><i data-lucide="pencil" style="width:12px;"></i></a>
               </div>
             </td>
           </tr>
           {% empty %}
-          <tr>
-            <td colspan="6" style="text-align:center; padding: 2rem; color: var(--efintel-gray);">No hay erogaciones recientes.</td>
-          </tr>
+          <tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--efintel-gray);">No hay erogaciones recientes.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -148,118 +217,153 @@
 {% endblock %}
 
 {% block extra_js %}
-
-<!-- Datos inyectados de forma segura contra XSS -->
-{{ category_labels_json|json_script:"cat-labels-data" }}
-{{ category_data_json|json_script:"cat-data-data" }}
-{{ project_labels_json|json_script:"proj-labels-data" }}
-{{ project_data_json|json_script:"proj-data-data" }}
-
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
 <script>
+(function() {
+  const COLORS = [
+    '#053B50','#176B87','#64CCC5','#107c41',
+    '#d97706','#475569','#ef4444','#8b5cf6',
+    '#0ea5e9','#10b981','#f59e0b','#6366f1',
+  ];
+
+  const LAYOUT_BASE = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor:  'rgba(0,0,0,0)',
+    margin: { t: 10, b: 40, l: 50, r: 10 },
+    font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
+    showlegend: true,
+    legend: { orientation: 'h', y: -0.25 },
+  };
+
+  const CFG = { responsive: true, displayModeBar: false };
+
+  function fmtCLP(n) {
+    return '$' + Number(n).toLocaleString('es-CL', { maximumFractionDigits: 0 });
+  }
+
+  function renderCategory(d) {
+    Plotly.react('chart-category', [{
+      type: 'pie', hole: 0.55,
+      labels: d.labels, values: d.values,
+      marker: { colors: COLORS },
+      textinfo: 'percent',
+      hovertemplate: '<b>%{label}</b><br>%{value:,.0f} CLP<br>%{percent}<extra></extra>',
+    }], { ...LAYOUT_BASE, margin: { t:10, b:10, l:10, r:10 }, legend: { orientation:'v', x:0.68, y:0.5 } }, CFG);
+  }
+
+  function renderProject(d) {
+    Plotly.react('chart-project', [{
+      type: 'bar', orientation: 'v',
+      x: d.labels, y: d.values,
+      text: d.values.map(fmtCLP), textposition: 'outside',
+      hovertext: d.names,
+      hovertemplate: '<b>%{hovertext}</b><br>%{y:,.0f} CLP<extra></extra>',
+      marker: { color: '#176B87', opacity: 0.85 },
+    }], {
+      ...LAYOUT_BASE,
+      xaxis: { tickangle: -30, tickfont: { size: 10 } },
+      yaxis: { tickformat: ',.0f', title: { text: 'CLP', font: { size:10 } } },
+    }, CFG);
+  }
+
+  function renderMonthly(d) {
+    Plotly.react('chart-monthly', [{
+      type: 'scatter', mode: 'lines+markers',
+      x: d.labels, y: d.values,
+      line: { color: '#053B50', width: 2.5 },
+      marker: { color: '#176B87', size: 6 },
+      fill: 'tozeroy', fillcolor: 'rgba(23,107,135,0.12)',
+      hovertemplate: '%{x}<br><b>%{y:,.0f} CLP</b><extra></extra>',
+    }], { ...LAYOUT_BASE, yaxis: { tickformat: ',.0f' }, showlegend: false }, CFG);
+  }
+
+  function renderApproval(d) {
+    Plotly.react('chart-approval', [{
+      type: 'pie', hole: 0.5,
+      labels: d.labels, values: d.amounts,
+      marker: { colors: ['#d97706','#176B87','#107c41','#ef4444'] },
+      textinfo: 'percent',
+      hovertemplate: '<b>%{label}</b><br>%{value:,.0f} CLP<extra></extra>',
+    }], { ...LAYOUT_BASE, margin: { t:10, b:10, l:10, r:10 }, legend: { orientation:'v', x:0.65, y:0.5 } }, CFG);
+  }
+
+  function renderCurrency(d) {
+    Plotly.react('chart-currency', [{
+      type: 'bar',
+      x: d.labels, y: d.values,
+      marker: { color: ['#053B50','#64CCC5','#107c41'] },
+      text: d.values.map(fmtCLP), textposition: 'auto',
+      hovertemplate: '%{x}<br><b>%{y:,.0f} CLP</b><extra></extra>',
+    }], { ...LAYOUT_BASE, xaxis: { tickfont: { size:12, weight:700 } }, yaxis: { tickformat:',.0f' }, showlegend:false }, CFG);
+  }
+
+  function renderVendor(d) {
+    Plotly.react('chart-vendor', [{
+      type: 'bar', orientation: 'h',
+      y: d.labels, x: d.values,
+      marker: { color: '#176B87', opacity: 0.85 },
+      hovertemplate: '<b>%{y}</b><br>%{x:,.0f} CLP<extra></extra>',
+    }], { ...LAYOUT_BASE, xaxis: { tickformat:',.0f' }, yaxis: { automargin:true, tickfont:{ size:10 } }, margin:{ t:10, b:30, l:140, r:10 }, showlegend:false }, CFG);
+  }
+
+  function updateKPIs(kpis) {
+    document.getElementById('kpi-total-clp').textContent =
+      '$' + Number(kpis.total_clp).toLocaleString('es-CL', { maximumFractionDigits:0 }) + ' CLP';
+    document.getElementById('kpi-total-usd').textContent =
+      '$' + Number(kpis.total_usd).toLocaleString('es-CL', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' USD';
+    document.getElementById('kpi-count').innerHTML =
+      Number(kpis.count).toLocaleString('es-CL') + ' <span style="font-size:1rem;">transacciones</span>';
+  }
+
+  function fetchDashboard() {
+    const params = new URLSearchParams();
+    const s  = document.getElementById('slicer-start').value;
+    const e  = document.getElementById('slicer-end').value;
+    const p  = document.getElementById('slicer-project').value;
+    const c  = document.getElementById('slicer-category').value;
+    const m  = document.getElementById('slicer-currency').value;
+    const st = document.getElementById('slicer-status').value;
+    if (s)  params.set('start_date',      s);
+    if (e)  params.set('end_date',        e);
+    if (p)  params.set('project_id',      p);
+    if (c)  params.set('category_id',     c);
+    if (m)  params.set('currency',        m);
+    if (st) params.set('approval_status', st);
+
+    document.getElementById('dashboard-loading').style.display = 'block';
+    document.getElementById('dashboard-error').style.display   = 'none';
+
+    fetch("{% url 'dashboard_data' %}?" + params.toString(), {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      document.getElementById('dashboard-loading').style.display = 'none';
+      updateKPIs(data.kpis);
+      renderCategory(data.category);
+      renderProject(data.project);
+      renderMonthly(data.monthly);
+      renderApproval(data.approval);
+      renderCurrency(data.currency);
+      renderVendor(data.vendor);
+    })
+    .catch(() => {
+      document.getElementById('dashboard-loading').style.display = 'none';
+      document.getElementById('dashboard-error').style.display   = 'block';
+    });
+  }
 
   document.addEventListener('DOMContentLoaded', function() {
-    // Colores corporativos EFINTEL
-    const colors = [
-      '#053B50', // petroleum
-      '#176B87', // blue
-      '#64CCC5', // turquoise
-      '#107c41', // emerald
-      '#d97706', // amber
-      '#475569', // slate
-      '#0f172a'  // dark
-    ];
-
-    // Data inyectada desde el backend (JSON)
-    const catLabels = JSON.parse(document.getElementById('cat-labels-data').textContent);
-    const catData = JSON.parse(document.getElementById('cat-data-data').textContent);
-    
-    const projLabels = JSON.parse(document.getElementById('proj-labels-data').textContent);
-    const projData = JSON.parse(document.getElementById('proj-data-data').textContent);
-
-    // 1. Gráfico de Dona: Categorías
-    if (document.getElementById('categoryChart') && catData.length > 0) {
-      new Chart(document.getElementById('categoryChart'), {
-        type: 'doughnut',
-        data: {
-          labels: catLabels,
-          datasets: [{
-            data: catData,
-            backgroundColor: colors,
-            borderWidth: 0,
-            hoverOffset: 4
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { position: 'right', labels: { boxWidth: 12, font: { family: 'Inter', size: 11 } } },
-            tooltip: {
-              callbacks: {
-                label: function(context) {
-                  let value = context.raw || 0;
-                  return ' $' + value.toLocaleString('es-CL') + ' CLP';
-                }
-              }
-            }
-          },
-          cutout: '70%'
-        }
-      });
-    } else if(document.getElementById('categoryChart')) {
-       document.getElementById('categoryChart').parentElement.innerHTML = '<div style="display:flex; height:100%; align-items:center; justify-content:center; color:#94a3b8;">Sin datos suficientes</div>';
-    }
-
-    // 2. Gráfico de Barras: Proyectos
-    if (document.getElementById('projectChart') && projData.length > 0) {
-      new Chart(document.getElementById('projectChart'), {
-        type: 'bar',
-        data: {
-          labels: projLabels,
-          datasets: [{
-            label: 'Gasto Acumulado (CLP)',
-            data: projData,
-            backgroundColor: '#176B87',
-            borderRadius: 4,
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: function(context) {
-                  let value = context.raw || 0;
-                  return ' $' + value.toLocaleString('es-CL') + ' CLP';
-                }
-              }
-            }
-          },
-          scales: {
-            y: {
-              beginAtZero: true,
-              grid: { color: '#f1f5f9', drawBorder: false },
-              ticks: {
-                callback: function(value) {
-                  if (value >= 1000000) return '$' + (value / 1000000).toFixed(1) + 'M';
-                  if (value >= 1000) return '$' + (value / 1000).toFixed(0) + 'k';
-                  return '$' + value;
-                },
-                font: { family: 'Inter', size: 10 }
-              }
-            },
-            x: {
-              grid: { display: false },
-              ticks: { font: { family: 'Inter', size: 11 } }
-            }
-          }
-        }
-      });
-    } else if(document.getElementById('projectChart')) {
-       document.getElementById('projectChart').parentElement.innerHTML = '<div style="display:flex; height:100%; align-items:center; justify-content:center; color:#94a3b8;">Sin datos suficientes</div>';
-    }
+    document.getElementById('btn-apply-filter').addEventListener('click', fetchDashboard);
+    document.getElementById('btn-clear-filter').addEventListener('click', function() {
+      ['slicer-start','slicer-end','slicer-project','slicer-category','slicer-currency','slicer-status']
+        .forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
+      fetchDashboard();
+    });
+    fetchDashboard();
   });
+})();
 </script>
 {% endblock %}

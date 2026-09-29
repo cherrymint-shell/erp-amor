@@ -1,5 +1,6 @@
 from simple_history.models import HistoricalRecords
 from django.db import models
+from django.db.models import Q
 from django.contrib.auth.models import User
 from decimal import Decimal
 from datetime import date
@@ -103,6 +104,45 @@ class Project(CatalogModel):
     class Meta:
         verbose_name = "Proyecto / Centro de Costo"
         verbose_name_plural = "Proyectos y Centros"
+
+
+class ProjectAlias(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='aliases')
+    value = models.CharField(max_length=200, verbose_name='Nombre alternativo')
+
+    def clean(self):
+        self.value = ' '.join(self.value.split())
+        if not self.value:
+            raise ValidationError({'value': 'El alias no puede estar vacío.'})
+        if self.project and self.value.casefold() in {
+            self.project.code.casefold(), self.project.name.casefold()
+        }:
+            raise ValidationError({'value': 'El alias no puede repetir el código o nombre del proyecto.'})
+        if Project.objects.exclude(pk=self.project_id).filter(
+            Q(code__iexact=self.value) | Q(name__iexact=self.value)
+        ).exists():
+            raise ValidationError({'value': 'Este alias ya coincide con un código o nombre de otro proyecto.'})
+        aliases = ProjectAlias.objects.filter(value__iexact=self.value)
+        if self.pk:
+            aliases = aliases.exclude(pk=self.pk)
+        if aliases.exists():
+            raise ValidationError({'value': 'Este alias ya está asignado a otro proyecto.'})
+
+    def save(self, *args, **kwargs):
+        self.value = ' '.join(self.value.split())
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.value} ({self.project.code})'
+
+    class Meta:
+        ordering = ['value']
+        constraints = [
+            models.UniqueConstraint(
+                models.functions.Lower('value'),
+                name='unique_project_alias_case_insensitive',
+            ),
+        ]
 
 
 class ProjectPhase(TimeStampedModel):
@@ -214,6 +254,7 @@ class Expense(TimeStampedModel):
     expense_code = models.CharField(max_length=50, unique=True, default=uuid.uuid4, verbose_name="Código Transacción")
     report = models.ForeignKey(ExpenseReport, on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses', verbose_name="Informe de Rendición (Opcional)")
     project = models.ForeignKey(Project, on_delete=models.PROTECT, related_name='expenses', verbose_name="Proyecto")
+    purchase_order = models.ForeignKey('procurement.PurchaseOrder', on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses', verbose_name="Orden de Compra")
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses', verbose_name="Subcategoría")
     
     document_number = models.CharField(max_length=50, blank=True, null=True, verbose_name="N° Folio Boleta / Factura")
@@ -284,7 +325,7 @@ class Expense(TimeStampedModel):
         if not self.total_amount_clp or self.total_amount_clp == Decimal('0'):
             amount_clp = Decimal(str(self.amount_clp or '0'))
             tax_clp = Decimal(str(self.tax_amount_clp or '0'))
-            self.total_amount_clp = amount_clp + tax_clp
+            self.total_amount_clp = amount_clp + tax_clp + Decimal(str(self.specific_tax_clp or 0))
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -298,7 +339,68 @@ class Expense(TimeStampedModel):
     class Meta:
         verbose_name = "Gasto"
         verbose_name_plural = "Gastos"
-        ordering = ['-date', '-created_at']
+        indexes = [
+            # Indexes for high-volume dashboard filtering
+            models.Index(fields=['date'], name='idx_expense_date'),
+            models.Index(fields=['project'], name='idx_expense_project'),
+            models.Index(fields=['category'], name='idx_expense_category'),
+            models.Index(fields=['currency'], name='idx_expense_currency'),
+            models.Index(fields=['approval_status'], name='idx_expense_approval_status'),
+            # Composite indexes for the most common dashboard queries
+            models.Index(fields=['date', 'project'], name='idx_expense_date_project'),
+            models.Index(fields=['date', 'category'], name='idx_expense_date_category'),
+            models.Index(fields=['date', 'approval_status'], name='idx_expense_date_status'),
+        ]
+
+
+class ExpenseImportJob(models.Model):
+    class Status(models.TextChoices):
+        PREVIEWED = 'PREVIEWED', 'Vista previa lista'
+        INVALID = 'INVALID', 'Requiere correcciones'
+        QUEUED = 'QUEUED', 'En cola'
+        RUNNING = 'RUNNING', 'Procesando'
+        SUCCEEDED = 'SUCCEEDED', 'Completada'
+        FAILED = 'FAILED', 'Fallida'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='expense_import_jobs')
+    source_file = models.FileField(upload_to='expense_imports/%Y/%m/')
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
+    row_count = models.PositiveIntegerField(default=0)
+    valid_rows = models.PositiveIntegerField(default=0)
+    imported_count = models.PositiveIntegerField(default=0)
+    errors = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Importación #{self.pk} ({self.get_status_display()})'
+
+
+class ExpenseExportJob(models.Model):
+    class Status(models.TextChoices):
+        QUEUED = 'QUEUED', 'En cola'
+        RUNNING = 'RUNNING', 'Procesando'
+        SUCCEEDED = 'SUCCEEDED', 'Completada'
+        FAILED = 'FAILED', 'Fallida'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='expense_export_jobs')
+    filters = models.JSONField(default=dict, blank=True)
+    result_file = models.FileField(upload_to='expense_exports/%Y/%m/', blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
+    error = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Exportación #{self.pk} ({self.get_status_display()})'
 
 
 class VehicleLog(models.Model):

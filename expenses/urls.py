@@ -3,11 +3,13 @@ from . import views
 from talent.views import taxonomy_dictionary
 
 urlpatterns = [
+    path('health/ready/', views.health_readiness, name='health_readiness'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('diccionario/', taxonomy_dictionary, name='taxonomy_dictionary'),
     
     path('', views.dashboard, name='dashboard'),
+    path('api/dashboard/data/', views.dashboard_data, name='dashboard_data'),
     path('gastos/', views.ExpenseListView.as_view(), name='expense_list'),
     path('gastos/nuevo/', views.ExpenseCreateView.as_view(), name='expense_create'),
     path('gastos/<int:pk>/editar/', views.expense_edit, name='expense_edit'),
@@ -28,7 +30,12 @@ urlpatterns = [
     path('gastos/exportar/csv/', views.export_expenses_csv, name='export_csv'),
     path('gastos/exportar/transferencias/', views.export_bank_transfer_csv, name='export_bank_transfer_csv'),
     path('exportar-excel/', views.export_expenses_excel, name='export_expenses_excel'),
+    path('exportar-excel/trabajo/<int:pk>/', views.expense_export_job_status, name='expense_export_job_status'),
+    path('exportar-excel/trabajo/<int:pk>/descargar/', views.expense_export_job_download, name='expense_export_job_download'),
     path('importar-excel/', views.import_expenses_excel, name='import_expenses_excel'),
+    path('importar-excel/<int:pk>/', views.expense_import_preview, name='expense_import_preview'),
+    path('importar-excel/<int:pk>/confirmar/', views.expense_import_confirm, name='expense_import_confirm'),
+    path('importar-excel/<int:pk>/errores/', views.expense_import_error_report, name='expense_import_error_report'),
     path('plantilla-excel/', views.download_excel_template, name='download_excel_template'),
     
     path('f29/simulador/', views.f29_simulator, name='f29_simulator'),
@@ -59,4 +66,5 @@ urlpatterns = [
     path('api/sii/validate-rut/', views.api_sii_validate_rut, name='api_sii_validate_rut'),
     path('api/sii/taxpayer-info/', views.api_sii_taxpayer_info, name='api_sii_taxpayer_info'),
     path('api/sii/calculate-taxes/', views.api_sii_calculate_taxes, name='api_sii_calculate_taxes'),
+    path('api/proyectos/<int:project_id>/ordenes-compra/', views.project_purchase_orders, name='project_purchase_orders'),
 ]
