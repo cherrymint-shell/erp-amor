@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from asgiref.sync import async_to_sync
 from channels.testing import WebsocketCommunicator
-from expenses.models import AuditLog, Expense, ExpenseExportJob, ExpenseImportJob, Project, ProjectAlias, Vendor, ExpenseReport, WorkNotification, ApprovalStatusEnum as S
+from expenses.models import AuditLog, Category, Expense, ExpenseExportJob, ExpenseImportJob, Project, ProjectAlias, Vendor, ExpenseReport, WorkNotification, ApprovalStatusEnum as S
 from expenses.services.workflow import transition_expense
 from expenses.services.sii import SIIService
 from expenses.services.excel_service import import_expenses_from_excel, preview_expenses_from_excel
@@ -177,7 +177,8 @@ class ImprovementTests(TestCase):
 
     def test_report_permissions_states_and_cost_once(self):
         report = ExpenseReport.objects.create(report_code='QA-R', title='Viaje', user=self.user, project=self.project, start_date=date.today(), end_date=date.today(), purpose='Prueba')
-        self.expense.report=report; self.expense.save()
+        category = Category.objects.create(code='QA-REND', name='Categoría rendición')
+        self.expense.report=report; self.expense.category=category; self.expense.is_reimbursement=True; self.expense.responsible_person=self.user; self.expense.save()
         self.client.force_login(self.user)
         url=lambda a: reverse('expense_report_action',args=[report.pk,a])
         self.assertEqual(self.client.post(url('approve')).status_code,403)

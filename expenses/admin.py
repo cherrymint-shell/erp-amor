@@ -15,7 +15,8 @@ class ProjectAdmin(SimpleHistoryAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(SimpleHistoryAdmin):
-    list_display = ('code', 'name')
+    list_display = ('code', 'name', 'is_active', 'needs_review')
+    list_filter = ('is_active', 'needs_review')
     search_fields = ('code', 'name')
 
 

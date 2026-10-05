@@ -10,6 +10,8 @@ urlpatterns = [
     path('especialistas/nuevo/', views.candidate_create, name='candidate_create'),
     path('especialistas/<int:pk>/', views.candidate_detail, name='candidate_detail'),
     path('especialistas/<int:pk>/editar/', views.candidate_edit, name='candidate_edit'),
+    path('especialistas/<int:pk>/pdf/', views.candidate_pdf, name='candidate_pdf'),
+    path('especialistas/<int:pk>/estado/', views.candidate_status_override, name='candidate_status_override'),
     
     # Evaluaciones 7D
     path('evaluaciones/nueva/', views.evaluation_create, name='evaluation_create'),

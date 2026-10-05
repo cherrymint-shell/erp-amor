@@ -15,9 +15,17 @@
         <div><dt>Filas del archivo</dt><dd>{{ job.row_count }}</dd></div>
         <div><dt>Listas para registrar</dt><dd>{{ ready_rows }}</dd></div>
         <div><dt>Registrables con revisión</dt><dd>{{ job.review_rows }}</dd></div>
+        <div><dt>Rendiciones en borrador</dt><dd>{{ job.report_count }}</dd></div>
         <div><dt>Bloqueadas</dt><dd>{{ blocked_rows }}</dd></div>
         {% if job.status == 'SUCCEEDED' %}<div><dt>Importadas</dt><dd>{{ job.imported_count }}</dd></div>{% endif %}
     </dl>
+
+    {% if job.pending_categories %}
+        <div class="alert alert-warning" role="status">
+            <strong>Categorías pendientes de revisión:</strong>
+            {{ job.pending_categories|join:", " }}. Los gastos se registrarán, pero sus rendiciones no podrán enviarse hasta activar estas categorías.
+        </div>
+    {% endif %}
 
     {% if job.errors %}
         <div class="tu-0d80b6af">

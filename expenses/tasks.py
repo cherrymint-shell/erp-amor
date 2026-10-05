@@ -33,11 +33,14 @@ def process_expense_import(self, job_id):
             job.valid_rows = result['valid_rows']
             job.review_rows = result['review_rows']
             job.imported_count = result['imported_count']
+            job.report_count = result['report_count']
+            job.pending_categories = result['pending_categories']
             job.errors = result['errors']
             job.status = ExpenseImportJob.Status.INVALID if result['errors'] else ExpenseImportJob.Status.SUCCEEDED
             job.completed_at = timezone.now()
             job.save(update_fields=[
-                'row_count', 'valid_rows', 'review_rows', 'imported_count', 'errors', 'status', 'completed_at', 'updated_at',
+                'row_count', 'valid_rows', 'review_rows', 'imported_count', 'report_count', 'pending_categories',
+                'errors', 'status', 'completed_at', 'updated_at',
             ])
             return job.status
     except FileNotFoundError:

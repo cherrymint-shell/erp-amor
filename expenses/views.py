@@ -857,7 +857,7 @@ def gestion_panel(request):
     responsables = User.objects.select_related('profile').prefetch_related('groups', 'profile__specialties')
     if not show_archived:
         projects = projects.filter(is_active=True)
-        categories = categories.filter(is_active=True)
+        categories = categories.filter(Q(is_active=True) | Q(needs_review=True))
         vendors = vendors.filter(is_active=True)
         responsables = responsables.filter(is_active=True)
     if query:
@@ -874,6 +874,7 @@ def gestion_panel(request):
     stats = {
         'active_projects': Project.objects.filter(is_active=True).count(),
         'active_categories': Category.objects.filter(is_active=True).count(),
+        'review_categories': Category.objects.filter(needs_review=True).count(),
         'active_vendors': Vendor.objects.filter(is_active=True).count(),
         'review_vendors': Vendor.objects.filter(is_active=True, needs_review=True).count(),
         'active_users': User.objects.filter(is_active=True).count(),
@@ -1380,10 +1381,12 @@ def expense_report_detail(request, pk):
     report = get_object_or_404(ExpenseReport.objects.select_related('user', 'project', 'approved_by').prefetch_related('expenses__vendor', 'expenses__category', 'expenses__documents', 'expenses__vehicle_log'), pk=pk)
     
     # Available standalone expenses for this project and user
-    available_expenses = Expense.objects.filter(
+    available_expenses = Expense.objects.select_related('category').filter(
         report__isnull=True,
         user=report.user,
-        project=report.project, approval_status=ApprovalStatusEnum.EN_REVISION
+        project=report.project,
+        is_reimbursement=True,
+        approval_status=ApprovalStatusEnum.EN_REVISION,
     ).order_by('-date')
 
     return render(request, 'expenses/expense_report_detail.html', {
@@ -1429,6 +1432,25 @@ def expense_report_action(request, pk, action):
         expense.report = report if action == 'add_expense' else None
         expense.save(update_fields=['report'])
     else:
+        if action == 'submit':
+            inconsistent = [
+                expense for expense in expenses
+                if (
+                    expense.project_id != report.project_id
+                    or expense.responsible_person_id != report.user_id
+                    or not expense.is_reimbursement
+                    or expense.category_id is None
+                    or not expense.category.is_active
+                    or expense.category.needs_review
+                    or expense.category.children.exists()
+                )
+            ]
+            if inconsistent:
+                messages.error(
+                    request,
+                    'No se puede enviar la rendición: todos los gastos deben corresponder al mismo proyecto y responsable, estar marcados como rendición y tener una categoría final revisada.',
+                )
+                return redirect('expense_report_detail', pk=pk)
         expected = ApprovalStatusEnum.SOLICITADO_FINANZAS if action == 'reimburse' else ApprovalStatusEnum.EN_REVISION
         if action != 'observe' and (not expenses or any(e.approval_status != expected for e in expenses)):
             messages.error(request, 'Revisa los gastos: la rendición debe contener comprobantes en el estado correspondiente.')
@@ -1731,9 +1753,11 @@ def import_expenses_excel(request):
     job.row_count = result['row_count']
     job.valid_rows = result['valid_rows']
     job.review_rows = result['review_rows']
+    job.report_count = result['report_count']
+    job.pending_categories = result['pending_categories']
     job.errors = result['errors']
     job.status = ExpenseImportJob.Status.INVALID if result['errors'] else ExpenseImportJob.Status.PREVIEWED
-    job.save(update_fields=['row_count', 'valid_rows', 'review_rows', 'errors', 'status', 'updated_at'])
+    job.save(update_fields=['row_count', 'valid_rows', 'review_rows', 'report_count', 'pending_categories', 'errors', 'status', 'updated_at'])
     return redirect('expense_import_preview', pk=job.pk)
 
 

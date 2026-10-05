@@ -160,9 +160,15 @@
       <!-- SECCIÓN 4: CONDICIONES Y DISPONIBILIDAD -->
       <div class="tu-c67eca4a">
         <h3 class="tu-f90f240f">
-          <i data-lucide="clock" class="tu-64a7da1e"></i> 4. Condiciones de Contratación y Estado
+          <i data-lucide="clock" class="tu-64a7da1e"></i> 4. Condiciones de Contratación
         </h3>
         <div class="tu-463b4dac">
+          <div class="form-group">
+            <label for="{{ form.hourly_rate_clp.id_for_label }}" class="form-label">Tarifa por Hora Pactada (CLP)</label>
+            {{ form.hourly_rate_clp }}
+            <small class="tu-d37eb1d3">Opcional. Admite formatos como 35000 o 35.000.</small>
+            {% if form.hourly_rate_clp.errors %}<div class="form-error tu-0997843e">{{ form.hourly_rate_clp.errors }}</div>{% endif %}
+          </div>
           <div class="form-group">
             <label for="{{ form.monthly_salary_target_clp.id_for_label }}" class="form-label">Pretensión de Renta Mensual (CLP)</label>
             {{ form.monthly_salary_target_clp }}
@@ -174,12 +180,8 @@
             {{ form.availability }}
             {% if form.availability.errors %}<div class="form-error tu-0997843e" >{{ form.availability.errors }}</div>{% endif %}
           </div>
-          <div class="form-group">
-            <label for="{{ form.status.id_for_label }}" class="form-label">Estado en Cartera *</label>
-            {{ form.status }}
-            {% if form.status.errors %}<div class="form-error tu-0997843e" >{{ form.status.errors }}</div>{% endif %}
-          </div>
         </div>
+        <p class="tu-d37eb1d3">El estado de cartera se determina mediante la evaluación 7D. Las excepciones administrativas se registran desde la ficha del especialista.</p>
       </div>
 
       <!-- SECCIÓN 5: EVIDENCIA TÉCNICA AUDITADA -->

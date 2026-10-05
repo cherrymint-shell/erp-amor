@@ -2,10 +2,10 @@
 set -e
 
 echo "[entrypoint] Running database migrations..."
-DATABASE_URL="${DIRECT_URL:-$DATABASE_URL}" python manage.py migrate --noinput
+DATABASE_URL="${DIRECT_URL:-$DATABASE_URL}" python manage.pyc migrate --noinput
 
 echo "[entrypoint] Collecting static files..."
-python manage.py collectstatic --noinput
+python manage.pyc collectstatic --noinput
 
 if [ $# -gt 0 ]; then
     echo "[entrypoint] Executing custom command: $@"

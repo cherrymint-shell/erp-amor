@@ -7,6 +7,7 @@
     <div class="metric-grid management-metrics" aria-label="Resumen administrativo">
         <div class="metric"><span class="metric__label">Proyectos activos</span><strong class="metric__value">{{ management_stats.active_projects }}</strong></div>
         <div class="metric"><span class="metric__label">Categorías activas</span><strong class="metric__value">{{ management_stats.active_categories }}</strong></div>
+        <div class="metric"><span class="metric__label">Categorías por revisar</span><strong class="metric__value">{{ management_stats.review_categories }}</strong></div>
         <div class="metric"><span class="metric__label">Proveedores activos</span><strong class="metric__value">{{ management_stats.active_vendors }}</strong></div>
         <div class="metric"><span class="metric__label">Proveedores por revisar</span><strong class="metric__value">{{ management_stats.review_vendors }}</strong></div>
         <div class="metric"><span class="metric__label">Usuarios activos</span><strong class="metric__value">{{ management_stats.active_users }}</strong></div>
@@ -180,6 +181,7 @@
                             <th>Nombre</th>
                             <th>Partida / Jerarquía</th>
                             <th>Descripción</th>
+                            <th>Revisión</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
@@ -200,6 +202,7 @@
                                 {% endif %}
                             </td>
                             <td>{{ cat.description|default:"Sin descripción" }}</td>
+                            <td>{% if cat.needs_review %}<span class="badge badge-amber">Pendiente</span>{% else %}<span class="badge badge-emerald">Revisada</span>{% endif %}</td>
                             <td>
                                 <div class="tu-30ff6139">
                                     <a href="{% url 'category_edit' cat.id %}" class="btn-icon tu-6130092a" title="Editar" >
@@ -219,7 +222,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5" class="tu-72a68ac3">No hay categorías registradas.</td>
+                            <td colspan="6" class="tu-72a68ac3">No hay categorías registradas.</td>
                         </tr>
                         {% endfor %}
                     </tbody>

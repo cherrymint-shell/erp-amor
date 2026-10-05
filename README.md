@@ -53,6 +53,20 @@ El entorno QA aislado se inicia con `docker compose -f docker-compose.qa.yml up 
 
 Redis se ejecuta con AOF, límite de memoria y política `noeviction`. Esta política evita eliminar silenciosamente mensajes de Celery o Channels cuando se alcanza el límite.
 
+## Protección de la implementación
+
+Las imágenes Docker de producción compilan los módulos propios a bytecode
+durante la construcción. La imagen final no contiene las fuentes Python
+legibles de `config`, `expenses`, `payroll`, `procurement`, `talent` ni del
+servicio `tax-api`.
+
+Esto eleva el costo de extraer o reutilizar la lógica desde una imagen
+distribuida, pero el bytecode puede ser objeto de ingeniería inversa. No
+reemplaza controles contractuales ni puede evitar por completo una réplica de
+software entregado a un tercero. Mantén el repositorio y el registro de
+imágenes privados, y no incluyas secretos en las imágenes: entrégalos solo
+como variables de entorno en despliegue.
+
 ## Módulos y rutas principales
 
 | Ruta | Función |

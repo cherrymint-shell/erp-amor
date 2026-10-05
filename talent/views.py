@@ -3,6 +3,10 @@ from expenses.ui import render
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse
+from django.http import HttpResponse
+from django.core.exceptions import PermissionDenied
+from django.views.decorators.http import require_POST
+from django.utils.text import slugify
 from django.db import transaction
 from django.db.models import Q, Count, Avg
 from decimal import Decimal
@@ -15,6 +19,10 @@ from .services.rubric import TalentScoringEngine
 from .taxonomy import SPECIALTY_TAXONOMY
 from expenses.chile_regions import REGIONS_COMMUNES
 from expenses.services.audit import audit_timeline
+from expenses.services.audit import record_state_transition
+from expenses.permissions import is_admin
+from expenses.models import AuditLog
+from .services.pdf import build_candidate_pdf
 
 @login_required
 def candidate_list(request):
@@ -111,7 +119,53 @@ def candidate_detail(request, pk):
         'evaluations': evaluations,
         'latest_eval': latest_eval,
         'timeline': audit_timeline('SpecialistCandidate', cand.pk),
+        'candidate_statuses': CandidateStatusEnum.choices,
     })
+
+
+@login_required
+def candidate_pdf(request, pk):
+    candidate = get_object_or_404(SpecialistCandidate, pk=pk)
+    evaluations = list(candidate.evaluations.select_related('evaluator').order_by('-evaluation_date', '-created_at'))
+    payload = build_candidate_pdf(candidate, evaluations)
+    filename = f"ficha-especialista-{slugify(candidate.full_name) or candidate.pk}.pdf"
+    response = HttpResponse(payload, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def candidate_status_override(request, pk):
+    if not is_admin(request.user):
+        raise PermissionDenied
+    candidate = get_object_or_404(SpecialistCandidate.objects.select_for_update(), pk=pk)
+    new_status = request.POST.get('status', '').strip()
+    reason = request.POST.get('reason', '').strip()
+    valid_statuses = {value for value, _ in CandidateStatusEnum.choices}
+    if new_status not in valid_statuses:
+        messages.error(request, 'Selecciona un estado válido.')
+        return redirect('talent:candidate_detail', pk=pk)
+    if not reason:
+        messages.error(request, 'El motivo de la excepción administrativa es obligatorio.')
+        return redirect('talent:candidate_detail', pk=pk)
+    old_status = candidate.status
+    candidate.status = new_status
+    candidate.save(update_fields=['status', 'updated_at'])
+    AuditLog.objects.create(
+        user=request.user,
+        action='TALENT_STATUS_OVERRIDE',
+        entity_name='SpecialistCandidate',
+        entity_id=str(candidate.pk),
+        field_changed='status',
+        old_value=old_status,
+        new_value=new_status,
+        description=reason,
+    )
+    messages.success(request, 'La excepción de estado quedó registrada en auditoría.')
+    return redirect('talent:candidate_detail', pk=pk)
 
 @login_required
 @transaction.atomic
@@ -145,8 +199,19 @@ def evaluation_create(request, candidate_pk=None):
             
             # Sync candidate status
             cand_obj = ev.candidate
-            cand_obj.status = cand_obj.latest_evaluation.result_status
+            old_status = cand_obj.status
+            cand_obj.status = ev.result_status
             cand_obj.save(update_fields=['status'])
+            if old_status != cand_obj.status:
+                record_state_transition(
+                    request.user,
+                    'SpecialistCandidate',
+                    cand_obj.pk,
+                    'EVALUATION_STATUS',
+                    old_status,
+                    cand_obj.status,
+                    f'Estado actualizado por la evaluación 7D #{ev.pk}.',
+                )
             
             if ev.is_knockout:
                 messages.error(request, f"Evaluación finalizada: {result['verdict_message']}")

@@ -2,14 +2,16 @@ import pandas as pd
 import io
 from django.db import transaction
 from django.utils.dateparse import parse_date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import logging
 import re
 import hashlib
+import unicodedata
 from datetime import datetime
+from uuid import uuid4
 
 from expenses.models import (
-    Expense, Vendor, Category, Project, ProjectAlias,
+    Expense, ExpenseReport, Vendor, Category, Project, ProjectAlias,
     CurrencyEnum, TaxTypeEnum, ApprovalStatusEnum,
     ExpenseReportStatusEnum,
 )
@@ -30,6 +32,8 @@ TEMPLATE_COLUMNS = [
     'Monto Total (CLP)',
     'Moneda Original',
     '¿Rendición de Gastos?',
+    'Categoría',
+    'Código de Rendición',
     'Responsable',
     'Estado de Rendición',
     'Proveedor Nombre',
@@ -52,6 +56,8 @@ TEMPLATE_EXAMPLE_ROW = {
     'Monto Total (CLP)': 119000,
     'Moneda Original': 'CLP',
     '¿Rendición de Gastos?': 'No',
+    'Categoría': 'TRASLADOS',
+    'Código de Rendición': '',
     'Responsable': 'nombre.apellido@empresa.cl  (dejar en blanco si no aplica)',
     'Estado de Rendición': 'BORRADOR',
     'Proveedor Nombre': 'Proveedor Demo S.A.',
@@ -77,11 +83,73 @@ def _find_col(columns, *keywords):
     return None
 
 
-def _safe_decimal(value, default=Decimal('0')):
-    """Convert a value to Decimal, returning default on failure."""
+MAX_MONEY = Decimal('9999999999999.99')
+
+
+def _normalize_lookup(value):
+    raw = unicodedata.normalize('NFKD', str(value or '').strip())
+    return ' '.join(''.join(char for char in raw if not unicodedata.combining(char)).casefold().split())
+
+
+def _parse_money(value, field_name, *, required=False):
+    """Parse common Chilean/international money formats into a bounded Decimal."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        if required:
+            raise ValueError(f'{field_name}: el valor es obligatorio.')
+        return Decimal('0.00')
+
+    raw = str(value).strip().replace('\u00a0', '').replace(' ', '')
+    raw = re.sub(r'(?i)(CLP|USD)', '', raw).replace('$', '')
+    if not raw or not re.fullmatch(r'[+-]?[0-9][0-9.,]*', raw):
+        raise ValueError(f"{field_name}: '{value}' no es un importe válido.")
+
+    sign = ''
+    if raw[0] in '+-':
+        sign, raw = raw[0], raw[1:]
+
+    dot_positions = [m.start() for m in re.finditer(r'\.', raw)]
+    comma_positions = [m.start() for m in re.finditer(',', raw)]
+    decimal_sep = None
+    if dot_positions and comma_positions:
+        candidate = '.' if dot_positions[-1] > comma_positions[-1] else ','
+        if len(raw.rsplit(candidate, 1)[1]) in (1, 2):
+            decimal_sep = candidate
+    elif dot_positions or comma_positions:
+        separator = '.' if dot_positions else ','
+        pieces = raw.split(separator)
+        if len(pieces) == 2 and len(pieces[-1]) in (1, 2):
+            decimal_sep = separator
+        elif not all(len(piece) == 3 for piece in pieces[1:]):
+            raise ValueError(f"{field_name}: '{value}' tiene separadores ambiguos.")
+
+    if decimal_sep:
+        integer_part, decimal_part = raw.rsplit(decimal_sep, 1)
+        integer_part = integer_part.replace('.', '').replace(',', '')
+        normalized = f'{sign}{integer_part}.{decimal_part}'
+    else:
+        normalized = f"{sign}{raw.replace('.', '').replace(',', '')}"
+
     try:
-        return Decimal(str(value).replace(',', '').strip())
-    except (InvalidOperation, ValueError, AttributeError):
+        amount = Decimal(normalized)
+    except InvalidOperation as exc:
+        raise ValueError(f"{field_name}: '{value}' no es un importe válido.") from exc
+    if not amount.is_finite() or amount < 0:
+        raise ValueError(f'{field_name}: el importe debe ser finito y no negativo.')
+    amount = amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    if amount > MAX_MONEY:
+        raise ValueError(
+            f"{field_name}: '{value}' supera el máximo permitido de 9.999.999.999.999,99."
+        )
+    if required and amount <= 0:
+        raise ValueError(f'{field_name}: el importe debe ser mayor que cero.')
+    return amount
+
+
+def _safe_decimal(value, default=Decimal('0')):
+    """Compatibility wrapper for callers that do not require contextual errors."""
+    try:
+        return _parse_money(value, 'Importe')
+    except ValueError:
         return default
 
 
@@ -157,8 +225,8 @@ def generate_expense_template():
         'Campo': TEMPLATE_COLUMNS,
         'Obligatorio': [
             'Sí', 'Sí', 'Sí', 'Sí', 'No', 'No', 'No',
-            'No', 'No', 'No', 'No', 'Sí', 'No', 'No', 'No', 'No',
-            'No', 'No',
+            'No', 'Si es rendición', 'No', 'No', 'No', 'No', 'No',
+            'No', 'No', 'No', 'No', 'No', 'No',
         ],
         'Formato / Valores Aceptados': [
             'YYYY-MM-DD  (ej: 2026-09-10)',
@@ -169,8 +237,10 @@ def generate_expense_template():
             'Calculado automáticamente; puede dejarse en 0',
             'CLP  |  USD',
             'Sí  |  No',
+            'Código o nombre de una categoría; obligatorio en rendiciones',
+            'Agrupa filas de la misma rendición; si está vacío se agrupa por proyecto',
             'Informativo. El responsable será el usuario que importe el archivo',
-            'BORRADOR  |  ENVIADO  |  APROBADO  |  REEMBOLSADO  |  OBSERVADO',
+            'Informativo. Toda rendición importada se crea en BORRADOR',
             'Nombre comercial del proveedor (referencial)',
             'RUT con puntos y guión  (ej: 76.123.456-K)',
             'Folio único de la factura, boleta u otro documento (recomendado)',
@@ -205,7 +275,7 @@ def export_expenses_to_excel(queryset):
     The 'Total' column mirrors 'Monto Total (CLP)' for formula-friendly usage.
     """
     data = []
-    for exp in queryset.select_related('project', 'vendor', 'responsible_person', 'report'):
+    for exp in queryset.select_related('project', 'vendor', 'responsible_person', 'report', 'category'):
         is_reimb = 'Sí' if exp.is_reimbursement else 'No'
 
         # Estado de rendición: viene del informe asociado o sin rendición
@@ -229,6 +299,8 @@ def export_expenses_to_excel(queryset):
             'Monto Total (CLP)': total,
             'Moneda Original': exp.currency,
             '¿Rendición de Gastos?': is_reimb,
+            'Categoría': exp.category.code if exp.category else '',
+            'Código de Rendición': exp.report.report_code if exp.report else '',
             'Responsable': responsable,
             'Estado de Rendición': estado_rendicion,
             'Proveedor Nombre': exp.vendor.name if exp.vendor else '',
@@ -283,6 +355,8 @@ def _process_expenses_from_excel(file, user, *, persist):
             'valid_rows': 0,
             'review_rows': 0,
             'imported_count': 0,
+            'report_count': 0,
+            'pending_categories': [],
             'errors': [{'row': None, 'message': 'No se pudo leer el Excel. Verifica que sea un archivo .xlsx o .xls válido.'}],
         }
 
@@ -292,6 +366,8 @@ def _process_expenses_from_excel(file, user, *, persist):
             'valid_rows': 0,
             'review_rows': 0,
             'imported_count': 0,
+            'report_count': 0,
+            'pending_categories': [],
             'errors': [{'row': None, 'message': 'El archivo está vacío o no contiene filas de datos.'}],
         }
 
@@ -314,6 +390,8 @@ def _process_expenses_from_excel(file, user, *, persist):
     col_total_clp   = get_col('Monto Total (CLP)', 'monto total', 'total clp')
     col_moneda      = get_col('Moneda Original', 'moneda')
     col_rendicion   = get_col('¿Rendición de Gastos?', 'rendicion', 'rendición')
+    col_category    = get_col('Categoría', 'Categoria', 'categoría', 'categoria')
+    col_report_group = get_col('Código de Rendición', 'Codigo de Rendicion', 'grupo de rendición', 'grupo rendicion')
     col_responsable = get_col('Responsable', 'responsable')
     col_prov_rut    = get_col('Proveedor RUT', 'proveedor rut', 'rut')
     col_prov_name   = get_col('Proveedor Nombre', 'Nombre del Proveedor', 'Razón Social Proveedor')
@@ -336,6 +414,8 @@ def _process_expenses_from_excel(file, user, *, persist):
             'valid_rows': 0,
             'review_rows': 0,
             'imported_count': 0,
+            'report_count': 0,
+            'pending_categories': [],
             'errors': [{
                 'row': None,
                 'message': f"Faltan columnas obligatorias: {', '.join(missing)}. Por favor descarga y usa la plantilla oficial.",
@@ -346,6 +426,8 @@ def _process_expenses_from_excel(file, user, *, persist):
     success_count = 0
     pending = []
     pending_vendors = {}
+    pending_categories = {}
+    review_category_names = set()
 
     def add_error(message, row=None):
         errors.append({'row': row, 'message': message})
@@ -359,17 +441,24 @@ def _process_expenses_from_excel(file, user, *, persist):
 
     def result():
         invalid_rows = {error['row'] for error in errors if error['row'] is not None}
-        valid_rows = sum(1 for row_num, _, _ in pending if row_num not in invalid_rows)
+        valid_rows = sum(1 for item in pending if item['row_num'] not in invalid_rows)
         review_rows = sum(
-            1 for row_num, expense, _ in pending
-            if row_num not in invalid_rows and expense.needs_review
+            1 for item in pending
+            if item['row_num'] not in invalid_rows and item['expense'].needs_review
         )
+        report_groups = {
+            (item['expense'].project_id, item['report_group'])
+            for item in pending
+            if item['row_num'] not in invalid_rows and item['expense'].is_reimbursement
+        }
         ordered_errors = sorted(errors, key=lambda error: (error['row'] is not None, error['row'] or 0))
         return {
             'row_count': len(df),
             'valid_rows': valid_rows,
             'review_rows': review_rows,
             'imported_count': success_count,
+            'report_count': len(report_groups),
+            'pending_categories': sorted(review_category_names),
             'errors': ordered_errors,
         }
 
@@ -383,6 +472,11 @@ def _process_expenses_from_excel(file, user, *, persist):
         for alias in ProjectAlias.objects.select_related('project').all()
     }
     vendors = {_normalize_rut(v.rut): v for v in Vendor.objects.all()}
+    categories = list(Category.objects.all())
+    categories_by_key = {}
+    for category in categories:
+        categories_by_key.setdefault(_normalize_lookup(category.code), category)
+        categories_by_key.setdefault(_normalize_lookup(category.name), category)
     from procurement.models import PurchaseOrder
     purchase_orders = {
         order.code.casefold(): order
@@ -445,9 +539,10 @@ def _process_expenses_from_excel(file, user, *, persist):
 
                 # ---- Monto Neto ----
                 neto_raw = val(col_neto)
-                amount_clp = _safe_decimal(neto_raw)
-                if not neto_raw or not amount_clp.is_finite() or amount_clp <= Decimal('0'):
-                    add_error(f"Monto Neto inválido o vacío '{neto_raw}'.", row_num)
+                try:
+                    amount_clp = _parse_money(neto_raw, 'Monto Neto (CLP)', required=True)
+                except ValueError as exc:
+                    add_error(str(exc), row_num)
                     continue
 
                 # ---- Proveedor ----
@@ -494,10 +589,20 @@ def _process_expenses_from_excel(file, user, *, persist):
                         continue
 
                 # ---- Montos opcionales ----
-                tax_amount = _safe_decimal(val(col_tax_amount))
-                total_clp  = _safe_decimal(val(col_total_clp))
+                try:
+                    tax_amount = _parse_money(val(col_tax_amount), 'Monto Impuesto (CLP)')
+                    total_clp = _parse_money(val(col_total_clp), 'Monto Total (CLP)')
+                except ValueError as exc:
+                    add_error(str(exc), row_num)
+                    continue
                 if total_clp == Decimal('0'):
                     total_clp = amount_clp + tax_amount
+                if total_clp > MAX_MONEY:
+                    add_error(
+                        'Monto Total (CLP): la suma calculada supera el máximo permitido de 9.999.999.999.999,99.',
+                        row_num,
+                    )
+                    continue
 
                 # ---- Tipo de Impuesto ----
                 tax_raw = val(col_tax_type)
@@ -517,6 +622,37 @@ def _process_expenses_from_excel(file, user, *, persist):
                 rendicion_raw = val(col_rendicion).upper()
                 is_reimbursement = rendicion_raw in ('SÍ', 'SI', 'S', 'YES', 'Y', '1', 'TRUE')
 
+                # ---- Categoría ----
+                category_raw = val(col_category)
+                if is_reimbursement and not category_raw:
+                    add_error('Categoría es obligatoria para los gastos de rendición.', row_num)
+                    continue
+                category = None
+                category_requires_review = False
+                category_key = _normalize_lookup(category_raw)
+                if category_key:
+                    category = categories_by_key.get(category_key) or pending_categories.get(category_key)
+                    if category is None:
+                        digest = hashlib.sha256(category_key.encode('utf-8')).hexdigest()[:12].upper()
+                        category = Category(
+                            code=f'IMP-{digest}',
+                            name=category_raw[:200],
+                            description='Categoría creada automáticamente desde una importación de gastos.',
+                            is_active=False,
+                            needs_review=True,
+                        )
+                        pending_categories[category_key] = category
+                    category_requires_review = bool(
+                        category.needs_review
+                        or not category.is_active
+                        or (category.pk and category.children.exists())
+                    )
+                    if category_requires_review:
+                        review_category_names.add(category.name)
+
+                group_raw = val(col_report_group)
+                report_group = _normalize_lookup(group_raw) if group_raw else f'auto:{project.pk}'
+
                 # ---- Responsable ----
                 # The importing user owns every row. Keep the spreadsheet value
                 # only for traceability; it never blocks the import.
@@ -534,6 +670,7 @@ def _process_expenses_from_excel(file, user, *, persist):
                     vendor=vendor,
                     project=project,
                     purchase_order=purchase_order,
+                    category=category,
                     date=expense_date,
                     amount_clp=amount_clp,
                     tax_type=tax_type,
@@ -546,10 +683,11 @@ def _process_expenses_from_excel(file, user, *, persist):
                     document_number=document_number,
                     vendor_name=vendor_name,
                     tax_type_source=tax_raw,
-                    needs_review=vendor_requires_review or tax_requires_review,
+                    needs_review=vendor_requires_review or tax_requires_review or category_requires_review,
                     review_notes='; '.join(filter(None, [
                         'Proveedor pendiente de completar o revisar' if vendor_requires_review else '',
                         f"Tipo de impuesto original pendiente de revisar: {tax_raw}" if tax_requires_review else '',
+                        f"Categoría pendiente de revisión: {category_raw}" if category_requires_review else '',
                     ])),
                     region=region_val,
                     comuna=comuna_val,
@@ -586,6 +724,8 @@ def _process_expenses_from_excel(file, user, *, persist):
                     exclude = ['expense_code']
                     if vendor is not None and vendor.pk is None:
                         exclude.append('vendor')
+                    if category is not None and category.pk is None:
+                        exclude.append('category')
                     expense.full_clean(
                         exclude=exclude,
                         validate_unique=False,
@@ -594,32 +734,42 @@ def _process_expenses_from_excel(file, user, *, persist):
                 except ValidationError as exc:
                     add_error(' '.join(exc.messages), row_num)
                     continue
-                pending.append((row_num, expense, rut_key))
+                pending.append({
+                    'row_num': row_num,
+                    'expense': expense,
+                    'rut_key': rut_key,
+                    'category_key': category_key,
+                    'report_group': report_group,
+                    'report_group_label': group_raw,
+                })
 
             if not pending and not errors:
                 add_error('El archivo solo contiene ejemplos o filas vacías.')
             if persist:
                 # Serialize importers using the existing project rows, in a stable order.
                 list(Project.objects.select_for_update().filter(
-                    pk__in={expense.project_id for _, expense, _ in pending}
+                    pk__in={item['expense'].project_id for item in pending}
                 ).order_by('pk'))
                 resolved_vendors = {
                     _normalize_rut(vendor.rut): vendor
                     for vendor in Vendor.objects.select_for_update().all()
                 }
-                for _, expense, rut_key in pending:
+                for item in pending:
+                    expense = item['expense']
+                    rut_key = item['rut_key']
                     if rut_key and rut_key in resolved_vendors:
                         expense.vendor = resolved_vendors[rut_key]
             previously_imported_rows = set(Expense.objects.filter(
                 import_source_hash=source_hash,
-                import_source_row__in=[row_num for row_num, _, _ in pending],
+                import_source_row__in=[item['row_num'] for item in pending],
             ).values_list('import_source_row', flat=True))
-            for row_num, _, _ in pending:
+            for item in pending:
+                row_num = item['row_num']
                 if row_num in previously_imported_rows:
                     add_error('Esta fila ya fue importada anteriormente desde el mismo archivo.', row_num)
 
             existing_documents = set(Expense.objects.filter(
-                vendor_id__in={expense.vendor_id for _, expense, _ in pending if expense.vendor_id},
+                vendor_id__in={item['expense'].vendor_id for item in pending if item['expense'].vendor_id},
                 document_number__isnull=False,
             ).exclude(document_number='').values_list('vendor__rut', 'document_number'))
             existing_documents = {
@@ -627,14 +777,17 @@ def _process_expenses_from_excel(file, user, *, persist):
                 for rut, document in existing_documents
             }
             existing_similar = set(Expense.objects.filter(
-                vendor_id__in={expense.vendor_id for _, expense, _ in pending if expense.vendor_id},
-                date__in={expense.date for _, expense, _ in pending}
+                vendor_id__in={item['expense'].vendor_id for item in pending if item['expense'].vendor_id},
+                date__in={item['expense'].date for item in pending}
             ).values_list('vendor__rut', 'date', 'amount_clp'))
             existing_similar = {
                 (_normalize_rut(rut), expense_date, amount)
                 for rut, expense_date, amount in existing_similar
             }
-            for row_num, expense, rut_key in pending:
+            for item in pending:
+                row_num = item['row_num']
+                expense = item['expense']
+                rut_key = item['rut_key']
                 if (
                     rut_key
                     and expense.document_number
@@ -653,7 +806,57 @@ def _process_expenses_from_excel(file, user, *, persist):
                     if rut_key not in resolved_vendors:
                         vendor.save()
                         resolved_vendors[rut_key] = vendor
-                for _, expense, rut_key in pending:
+
+                resolved_categories = {}
+                for stored_category in Category.objects.select_for_update().all():
+                    resolved_categories.setdefault(_normalize_lookup(stored_category.code), stored_category)
+                    resolved_categories.setdefault(_normalize_lookup(stored_category.name), stored_category)
+                for category_key, category in pending_categories.items():
+                    resolved = resolved_categories.get(category_key)
+                    if resolved is None:
+                        resolved, _ = Category.objects.get_or_create(
+                            code=category.code,
+                            defaults={
+                                'name': category.name,
+                                'description': category.description,
+                                'is_active': False,
+                                'needs_review': True,
+                            },
+                        )
+                        resolved_categories[category_key] = resolved
+
+                report_groups = {}
+                for item in pending:
+                    expense = item['expense']
+                    category_key = item['category_key']
+                    if category_key:
+                        expense.category = resolved_categories.get(category_key, expense.category)
+                    if expense.is_reimbursement:
+                        group_key = (expense.project_id, item['report_group'])
+                        report_groups.setdefault(group_key, []).append(item)
+
+                for group_items in report_groups.values():
+                    group_expenses = [item['expense'] for item in group_items]
+                    project = group_expenses[0].project
+                    start_date = min(expense.date for expense in group_expenses)
+                    end_date = max(expense.date for expense in group_expenses)
+                    label = group_items[0]['report_group_label'] or project.code
+                    report = ExpenseReport.objects.create(
+                        report_code=f'EXP-REP-{start_date.year}-{uuid4().hex[:12]}',
+                        title=f'Rendición importada {label}'[:250],
+                        user=user,
+                        project=project,
+                        start_date=start_date,
+                        end_date=end_date,
+                        purpose=f'Rendición creada automáticamente desde importación de gastos ({label}).',
+                        status=ExpenseReportStatusEnum.BORRADOR,
+                    )
+                    for expense in group_expenses:
+                        expense.report = report
+
+                for item in pending:
+                    expense = item['expense']
+                    rut_key = item['rut_key']
                     if rut_key:
                         expense.vendor = resolved_vendors[rut_key]
                     expense.save()

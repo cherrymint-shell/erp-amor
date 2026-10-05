@@ -202,6 +202,12 @@ class ExpenseForm(forms.ModelForm):
             self.add_error('purchase_order', 'La orden debe pertenecer al mismo proyecto.')
         if purchase_order and vendor and purchase_order.vendor_id != vendor.pk:
             self.add_error('purchase_order', 'La orden debe pertenecer al mismo proveedor.')
+        if cleaned_data.get('is_reimbursement'):
+            category = cleaned_data.get('category')
+            if category is None:
+                self.add_error('category', 'Selecciona una categoría para la rendición.')
+            elif not category.is_active or category.needs_review or category.children.exists():
+                self.add_error('category', 'Selecciona una categoría final, activa y revisada.')
         return cleaned_data
 
     def clean_tax_amount_clp(self):
@@ -521,7 +527,7 @@ class ProjectPhaseForm(forms.ModelForm):
 class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
-        fields = ['code', 'name', 'parent', 'description']
+        fields = ['code', 'name', 'parent', 'description', 'is_active', 'needs_review']
         widgets = {
             'description': forms.Textarea(attrs={'rows': 3}),
         }
@@ -529,6 +535,12 @@ class CategoryForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['parent'].queryset = Category.objects.filter(is_active=True)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get('is_active'):
+            cleaned_data['needs_review'] = False
+        return cleaned_data
 
 
 class VendorForm(forms.ModelForm):

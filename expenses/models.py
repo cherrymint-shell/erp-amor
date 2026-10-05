@@ -183,6 +183,7 @@ class ProjectPhase(TimeStampedModel):
 
 class Category(CatalogModel):
     parent = models.ForeignKey('self', on_delete=models.PROTECT, null=True, blank=True, related_name='children', verbose_name="Categoría Padre")
+    needs_review = models.BooleanField(default=False, db_index=True, verbose_name="Pendiente de revisión humana")
 
     def __str__(self):
         return f"{self.code}: {self.name}"
@@ -399,6 +400,8 @@ class ExpenseImportJob(models.Model):
     valid_rows = models.PositiveIntegerField(default=0)
     review_rows = models.PositiveIntegerField(default=0)
     imported_count = models.PositiveIntegerField(default=0)
+    report_count = models.PositiveIntegerField(default=0)
+    pending_categories = models.JSONField(default=list, blank=True)
     errors = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

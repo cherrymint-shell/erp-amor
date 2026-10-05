@@ -2,9 +2,63 @@ from django import forms
 from .models import SpecialistCandidate, EvaluationRubric7D, SpecialistCategoryEnum, AvailabilityEnum
 from expenses.chile_regions import REGION_CHOICES, COMMUNE_CHOICES
 import json
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import re
+from urllib.parse import urlsplit, urlunsplit
+
+
+CURRENT_AVAILABILITY_CHOICES = [
+    (AvailabilityEnum.INMEDIATA_FULL_TIME, AvailabilityEnum.INMEDIATA_FULL_TIME.label),
+    (AvailabilityEnum.INMEDIATA_PART_TIME, AvailabilityEnum.INMEDIATA_PART_TIME.label),
+    (AvailabilityEnum.QUINCE_DIAS, AvailabilityEnum.QUINCE_DIAS.label),
+    (AvailabilityEnum.TREINTA_DIAS, AvailabilityEnum.TREINTA_DIAS.label),
+    (AvailabilityEnum.POR_PROYECTO, AvailabilityEnum.POR_PROYECTO.label),
+]
+
+
+def _parse_clp(value, label, maximum):
+    if value in (None, ''):
+        return None
+    raw = str(value).strip().replace('\u00a0', '').replace(' ', '').replace('$', '')
+    raw = re.sub(r'(?i)CLP', '', raw)
+    if not re.fullmatch(r'[0-9][0-9.,]*', raw):
+        raise forms.ValidationError(f'{label}: ingresa un importe válido.')
+    if '.' in raw and ',' in raw:
+        decimal_sep = '.' if raw.rfind('.') > raw.rfind(',') else ','
+    elif '.' in raw or ',' in raw:
+        separator = '.' if '.' in raw else ','
+        pieces = raw.split(separator)
+        decimal_sep = separator if len(pieces) == 2 and len(pieces[-1]) in (1, 2) else None
+        if decimal_sep is None and not all(len(piece) == 3 for piece in pieces[1:]):
+            raise forms.ValidationError(f'{label}: el formato del importe es ambiguo.')
+    else:
+        decimal_sep = None
+    if decimal_sep:
+        integer_part, decimal_part = raw.rsplit(decimal_sep, 1)
+        normalized = f"{integer_part.replace('.', '').replace(',', '')}.{decimal_part}"
+    else:
+        normalized = raw.replace('.', '').replace(',', '')
+    try:
+        amount = Decimal(normalized).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    except InvalidOperation as exc:
+        raise forms.ValidationError(f'{label}: ingresa un importe válido.') from exc
+    if amount <= 0:
+        raise forms.ValidationError(f'{label}: el importe debe ser mayor que cero.')
+    if amount > maximum:
+        raise forms.ValidationError(f'{label}: el importe supera el máximo permitido.')
+    return amount
 
 class SpecialistCandidateForm(forms.ModelForm):
+    linkedin_url = forms.CharField(
+        label='URL Perfil LinkedIn',
+        required=False,
+        widget=forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'linkedin.com/in/perfil'}),
+    )
+    hourly_rate_clp = forms.CharField(
+        label='Tarifa por Hora Pactada (CLP)',
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'decimal', 'placeholder': 'Ej: 35.000'}),
+    )
     region = forms.ChoiceField(
         choices=[('', '--- Seleccione Región ---')] + REGION_CHOICES,
         label="Región",
@@ -32,10 +86,15 @@ class SpecialistCandidateForm(forms.ModelForm):
         required=True,
         widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_specialty_title', 'placeholder': 'Seleccione o escriba la especialidad técnica'})
     )
-    monthly_salary_target_clp = forms.DecimalField(
+    monthly_salary_target_clp = forms.CharField(
         label="Pretensión de Renta Mensual (CLP)",
         required=False,
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '10000', 'placeholder': 'Ej: 1200000'})
+        widget=forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'decimal', 'placeholder': 'Ej: 1.200.000'})
+    )
+    availability = forms.ChoiceField(
+        label='Disponibilidad',
+        choices=CURRENT_AVAILABILITY_CHOICES,
+        widget=forms.Select(attrs={'class': 'form-control', 'required': True}),
     )
     audited_evidence_json = forms.CharField(
         required=False,
@@ -52,8 +111,8 @@ class SpecialistCandidateForm(forms.ModelForm):
             'rut', 'first_name', 'last_name', 'email', 'phone', 'region', 'city',
             'category_code', 'subcategory_title', 'specialty_title', 'seniority', 'trl_level',
             'portfolio_url', 'github_url', 'linkedin_url',
-            'monthly_salary_target_clp', 'availability',
-            'status', 'summary'
+            'hourly_rate_clp', 'monthly_salary_target_clp', 'availability',
+            'summary'
         ]
         widgets = {
             'rut': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: 15.678.910-2', 'pattern': r'^\d{1,2}\.\d{3}\.\d{3}-[\dkK]$', 'title': 'Formato válido: XX.XXX.XXX-X', 'required': True}),
@@ -65,9 +124,6 @@ class SpecialistCandidateForm(forms.ModelForm):
             'trl_level': forms.Select(attrs={'class': 'form-control', 'required': True}),
             'portfolio_url': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://...'}),
             'github_url': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://github.com/...'}),
-            'linkedin_url': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://linkedin.com/in/...'}),
-            'availability': forms.Select(attrs={'class': 'form-control', 'required': True}),
-            'status': forms.Select(attrs={'class': 'form-control', 'required': True}),
             'summary': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Perfil técnico, certificaciones y experiencia en proyectos I+D+i...'}),
         }
 
@@ -78,6 +134,36 @@ class SpecialistCandidateForm(forms.ModelForm):
                 self.fields['audited_evidence_json'].initial = json.dumps(self.instance.audited_evidence)
             if self.instance.technical_skills_matrix:
                 self.fields['technical_skills_matrix_json'].initial = json.dumps(self.instance.technical_skills_matrix)
+
+    def clean_linkedin_url(self):
+        value = (self.cleaned_data.get('linkedin_url') or '').strip()
+        if not value:
+            return ''
+        candidate = value if re.match(r'^https?://', value, re.I) else f'https://{value}'
+        parsed = urlsplit(candidate)
+        hostname = (parsed.hostname or '').lower().rstrip('.')
+        if parsed.scheme.lower() not in ('http', 'https') or parsed.username or parsed.password:
+            raise forms.ValidationError('Ingresa una URL pública de LinkedIn válida.')
+        if hostname != 'linkedin.com' and not hostname.endswith('.linkedin.com'):
+            raise forms.ValidationError('La URL debe pertenecer al dominio linkedin.com.')
+        path = re.sub(r'/+', '/', parsed.path).rstrip('/')
+        if not re.fullmatch(r'/in/[^/]+', path, re.I):
+            raise forms.ValidationError('Ingresa la URL de un perfil personal de LinkedIn (/in/perfil).')
+        return urlunsplit(('https', 'www.linkedin.com', path, '', ''))
+
+    def clean_hourly_rate_clp(self):
+        return _parse_clp(
+            self.cleaned_data.get('hourly_rate_clp'),
+            'Tarifa por hora',
+            Decimal('99999999.99'),
+        )
+
+    def clean_monthly_salary_target_clp(self):
+        return _parse_clp(
+            self.cleaned_data.get('monthly_salary_target_clp'),
+            'Pretensión mensual',
+            Decimal('9999999999.99'),
+        )
 
     def save(self, commit=True):
         candidate = super().save(commit=False)

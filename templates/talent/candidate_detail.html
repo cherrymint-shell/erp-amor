@@ -9,6 +9,9 @@
       <p>RUT: {{ candidate.rut }} | {{ candidate.specialty_title }}</p>
     </div>
     <div class="tu-d1b4842b">
+      <a href="{% url 'talent:candidate_pdf' candidate.pk %}" class="btn-secondary">
+        <i data-lucide="file-down" class="tu-3a0ec1f5"></i> Exportar ficha PDF
+      </a>
       <a href="{% url 'talent:candidate_edit' candidate.pk %}" class="btn-primary tu-73d2a517" >
         <i data-lucide="edit-3" class="tu-3a0ec1f5"></i> Editar
       </a>
@@ -17,6 +20,23 @@
       </a>
     </div>
   </div>
+
+  {% if erp_admin %}
+    <div class="data-card">
+      <h3>Excepción administrativa de estado</h3>
+      <p>Use esta acción solo cuando el estado calculado por la evaluación requiera una corrección justificada.</p>
+      <form method="post" action="{% url 'talent:candidate_status_override' candidate.pk %}" class="modern-form">
+        {% csrf_token %}
+        <label for="candidate-status">Nuevo estado</label>
+        <select id="candidate-status" name="status" required>
+          {% for value, label in candidate_statuses %}<option value="{{ value }}"{% if value == candidate.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <label for="candidate-status-reason">Motivo</label>
+        <textarea id="candidate-status-reason" name="reason" rows="2" required></textarea>
+        <button type="submit" class="btn-secondary">Aplicar excepción</button>
+      </form>
+    </div>
+  {% endif %}
 
   <div class="kpi-grid-3 tu-bece3558" >
     <div class="kpi-card accent-blue">

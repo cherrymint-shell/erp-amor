@@ -51,12 +51,16 @@ def set_management_active(kind, pk, active, actor):
 
     instance = model.objects.select_for_update().get(pk=pk)
     current = bool(instance.is_active)
-    if current == active:
+    clears_category_review = kind == 'category' and active and instance.needs_review
+    if current == active and not clears_category_review:
         return instance, False
 
     _validate_status_change(kind, instance, active, actor)
     instance.is_active = active
     update_fields = ["is_active"]
+    if clears_category_review:
+        instance.needs_review = False
+        update_fields.append('needs_review')
     if hasattr(instance, "updated_at"):
         update_fields.append("updated_at")
     instance.save(update_fields=update_fields)
@@ -69,7 +73,11 @@ def set_management_active(kind, pk, active, actor):
         field_changed="is_active",
         old_value=str(current),
         new_value=str(active),
-        description=f"{label} {'restaurado' if active else 'archivado'}: {instance}",
+        description=(
+            f"{label} revisado y activado: {instance}"
+            if clears_category_review
+            else f"{label} {'restaurado' if active else 'archivado'}: {instance}"
+        ),
     )
     return instance, True
 
