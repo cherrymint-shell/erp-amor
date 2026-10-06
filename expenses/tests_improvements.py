@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from unittest.mock import patch
-from django.test import TestCase, TransactionTestCase, Client, override_settings
+from django.test import TestCase, TransactionTestCase, SimpleTestCase, Client, override_settings
 from django.contrib.auth.models import User, Group, AnonymousUser
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -574,15 +574,6 @@ class ImprovementTests(TestCase):
                 notify.assert_not_called()
             self.assertEqual(len(callbacks),1);notify.assert_called_once()
 
-    def test_websocket_rejects_anonymous(self):
-        async def check():
-            ws=WebsocketCommunicator(ExpenseConsumer.as_asgi(),'/ws/expenses/')
-            ws.scope['user']=AnonymousUser()
-            connected,code=await ws.connect()
-            self.assertFalse(connected);self.assertEqual(code,4401)
-            await ws.disconnect()
-        async_to_sync(check)()
-
     def test_every_list_and_form_renders(self):
         for path in ['/','/gastos/','/gastos/nuevo/','/proyectos/','/rendiciones/','/rendiciones/nueva/', '/compras/catalogo/', '/compras/requisiciones/nueva/','/compras/ordenes-compra/nueva/','/compras/recepcion/nueva/','/compras/3-way-match/','/compras/3-way-match/conciliar/','/remuneraciones/centralizacion/','/talento/especialistas/','/talento/evaluaciones/nueva/','/gestion/']:
             with self.subTest(path=path):
@@ -685,3 +676,14 @@ class CrossModuleTests(TestCase):
         slip.refresh_from_db();self.assertEqual(slip.digital_signature_hash,signature);self.assertEqual(slip.net_salary,net)
         self.assertEqual(slip.status,'FIRMADA')
         self.assertEqual(self.client.get(reverse('payroll:slip_detail',args=[slip.pk])).status_code,200)
+
+class WebsocketSecurityTests(SimpleTestCase):
+    def test_websocket_rejects_anonymous(self):
+        async def check():
+            ws = WebsocketCommunicator(ExpenseConsumer.as_asgi(), '/ws/expenses/')
+            ws.scope['user'] = AnonymousUser()
+            connected, code = await ws.connect()
+            self.assertFalse(connected)
+            self.assertEqual(code, 4401)
+            await ws.disconnect()
+        async_to_sync(check)()
