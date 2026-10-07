@@ -258,6 +258,11 @@ else:
 
 WHITENOISE_MANIFEST_STRICT = False
 
+# Reverse Proxy SSL & Host Headers (Requerido para Traefik / ControlMC en Portainer)
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+USE_X_FORWARDED_PORT = True
+
 # Security (Tríada CIA: Confidencialidad e Integridad)
 if not DEBUG:
     SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
@@ -286,7 +291,7 @@ MAILERS = {
             'EMAIL_BACKEND',
             default=(
                 'django.core.mail.backends.console.EmailBackend'
-                if DEBUG else 'django.core.mail.backends.dummy.EmailBackend'
+                if DEBUG else 'django.core.mail.backends.smtp.EmailBackend'
             ),
         ),
     },
