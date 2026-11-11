@@ -1,4 +1,4 @@
-FROM python:3.12-slim AS application-bytecode
+FROM python:3.15-slim AS application-bytecode
 
 WORKDIR /compiled
 
@@ -16,7 +16,7 @@ RUN python -m compileall -q -b config expenses payroll procurement talent manage
     && rm manage.py
 
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # Establecer variables de entorno
 ENV PYTHONDONTWRITEBYTECODE=1
